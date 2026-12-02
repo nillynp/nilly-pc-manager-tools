@@ -705,33 +705,167 @@ public static class NillyQrBarcodeEngineV2 {
         for (int i = 0; i < seg.Length; i++) guard.Add(isGuard);
     }
 
+    private sealed class DigitSlot {
+        public char Glyph;
+        public float CenterMod;   // In modules relative to bar start x0
+        public float HeightScale; // 1.0 normal, 0.78 for UPC-A outer digits
+        public DigitSlot(char g, float cx, float hs) { Glyph = g; CenterMod = cx; HeightScale = hs; }
+    }
+
+    private static string _cachedOcrFont = null;
+    private static string PickOcrBFontName() {
+        if (_cachedOcrFont != null) return _cachedOcrFont;
+        string[] prefs = { "OCR-B 10 BT", "OCR-B", "OCRB", "OCR B", "CFOCR-B", "Cf OcrB", "Consolas", "Cascadia Mono", "Courier New" };
+        try {
+            using (System.Drawing.Text.InstalledFontCollection ifc = new System.Drawing.Text.InstalledFontCollection()) {
+                HashSet<string> avail = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (FontFamily ff in ifc.Families) avail.Add(ff.Name);
+                foreach (string p in prefs) {
+                    if (avail.Contains(p)) { _cachedOcrFont = p; return _cachedOcrFont; }
+                }
+            }
+        } catch {}
+        _cachedOcrFont = "Consolas";
+        return _cachedOcrFont;
+    }
+
+    private static List<DigitSlot> BuildGs1DigitSlots(BarcodeResult bc) {
+        List<DigitSlot> slots = new List<DigitSlot>();
+        string d = bc.NormalizedText ?? "";
+        string fmt = (bc.Format ?? "").ToUpperInvariant();
+
+        if ((fmt == "EAN13" || fmt == "ISBN13" || fmt == "ISSN") && d.Length == 13) {
+            // GS1 / ISO-15420 EAN-13 exact per-digit geometry (95 modules, QuietLeft=11, QuietRight=7)
+            slots.Add(new DigitSlot(d[0], -5.3f, 1.0f));
+            float leftStart = 3.8f, leftSpan = 40.4f; // inside [3..45]
+            for (int k = 0; k < 6; k++)
+                slots.Add(new DigitSlot(d[1 + k], leftStart + (k + 0.5f) * (leftSpan / 6f), 1.0f));
+            float rightStart = 50.8f, rightSpan = 40.4f; // inside [50..92]
+            for (int k = 0; k < 6; k++)
+                slots.Add(new DigitSlot(d[7 + k], rightStart + (k + 0.5f) * (rightSpan / 6f), 1.0f));
+        }
+        else if (fmt == "EAN8" && d.Length == 8) {
+            // GS1 EAN-8 (67 modules: left 4 in [3..31], right 4 in [36..64])
+            float leftStart = 3.6f, leftSpan = 26.8f;
+            for (int k = 0; k < 4; k++)
+                slots.Add(new DigitSlot(d[k], leftStart + (k + 0.5f) * (leftSpan / 4f), 1.0f));
+            float rightStart = 36.6f, rightSpan = 26.8f;
+            for (int k = 0; k < 4; k++)
+                slots.Add(new DigitSlot(d[4 + k], rightStart + (k + 0.5f) * (rightSpan / 4f), 1.0f));
+        }
+        else if (fmt == "UPCA" && d.Length == 12) {
+            // GS1 UPC-A (95 modules: outer system & check digits at 78% height)
+            slots.Add(new DigitSlot(d[0], -4.7f, 0.78f));
+            float leftStart = 10.6f, leftSpan = 33.8f;
+            for (int k = 0; k < 5; k++)
+                slots.Add(new DigitSlot(d[1 + k], leftStart + (k + 0.5f) * (leftSpan / 5f), 1.0f));
+            float rightStart = 50.6f, rightSpan = 33.8f;
+            for (int k = 0; k < 5; k++)
+                slots.Add(new DigitSlot(d[6 + k], rightStart + (k + 0.5f) * (rightSpan / 5f), 1.0f));
+            slots.Add(new DigitSlot(d[11], 95f + 4.7f, 0.78f));
+        }
+        else if (fmt == "UPCE" && d.Length == 8) {
+            slots.Add(new DigitSlot(d[0], -4.5f, 0.78f));
+            float midStart = 3.6f, midSpan = 40.8f;
+            for (int k = 0; k < 6; k++)
+                slots.Add(new DigitSlot(d[1 + k], midStart + (k + 0.5f) * (midSpan / 6f), 1.0f));
+            slots.Add(new DigitSlot(d[7], 51f + 4.5f, 0.78f));
+        }
+        return slots;
+    }
+
+    private static GraphicsPath BuildPositionedDigitPath(char glyph, string fontName, float centerX, float baselineY, float targetCapH) {
+        GraphicsPath gp = new GraphicsPath();
+        const float refEm = 100f;
+        FontStyle st = fontName.IndexOf("OCR", StringComparison.OrdinalIgnoreCase) >= 0 ? FontStyle.Regular : FontStyle.Bold;
+        using (FontFamily ff = new FontFamily(fontName))
+        using (StringFormat sf = StringFormat.GenericTypographic) {
+            // Reference '0' establishes uniform GS1 cap-height & baseline across all digits 0-9
+            RectangleF refB;
+            using (GraphicsPath refGp = new GraphicsPath()) {
+                refGp.AddString("0", ff, (int)st, refEm, new PointF(0f, 0f), sf);
+                refB = refGp.GetBounds();
+            }
+            gp.AddString(glyph.ToString(), ff, (int)st, refEm, new PointF(0f, 0f), sf);
+            RectangleF gb = gp.GetBounds();
+            if (refB.Height <= 0.01f || gb.Height <= 0.01f) return gp;
+
+            float k = targetCapH / refB.Height;
+            float gxCenter = gb.X + gb.Width * 0.5f;
+            float gyBottom = refB.Y + refB.Height; // Shared baseline for all digits
+
+            using (Matrix m = new Matrix()) {
+                m.Translate(centerX - gxCenter * k, baselineY - gyBottom * k);
+                m.Scale(k, k);
+                gp.Transform(m);
+            }
+        }
+        return gp;
+    }
+
+    private static string GraphicsPathToSvgD(GraphicsPath gp) {
+        if (gp == null || gp.PointCount == 0) return "";
+        PointF[] pts = gp.PathPoints;
+        byte[] types = gp.PathTypes;
+        StringBuilder d = new StringBuilder(pts.Length * 14);
+        int i = 0;
+        while (i < pts.Length) {
+            byte t = (byte)(types[i] & 0x07);
+            bool close = (types[i] & 0x80) != 0;
+            if (t == 0) {
+                d.AppendFormat(CultureInfo.InvariantCulture, "M{0:0.##} {1:0.##}", pts[i].X, pts[i].Y);
+                if (close) d.Append('Z');
+                i++;
+            } else if (t == 1) {
+                d.AppendFormat(CultureInfo.InvariantCulture, "L{0:0.##} {1:0.##}", pts[i].X, pts[i].Y);
+                if (close) d.Append('Z');
+                i++;
+            } else if (t == 3 && i + 2 < pts.Length) {
+                bool closeEnd = (types[i + 2] & 0x80) != 0;
+                d.AppendFormat(CultureInfo.InvariantCulture, "C{0:0.##} {1:0.##} {2:0.##} {3:0.##} {4:0.##} {5:0.##}",
+                    pts[i].X, pts[i].Y, pts[i + 1].X, pts[i + 1].Y, pts[i + 2].X, pts[i + 2].Y);
+                if (closeEnd) d.Append('Z');
+                i += 3;
+            } else {
+                i++;
+            }
+        }
+        return d.ToString();
+    }
+
     public static Bitmap RenderBarcodeBitmap(BarcodeResult bc, int scale, Color fg, Color bg, string caption) {
         if (scale < 2) scale = 2;
+        List<DigitSlot> gs1Slots = BuildGs1DigitSlots(bc);
+        bool isGs1 = gs1Slots.Count > 0;
+
         int bearer = bc.BearerBox ? scale * 4 : 0;
         int totalMods = bc.QuietLeft + bc.Bits.Length + bc.QuietRight;
         int w = totalMods * scale + bearer * 2;
-        int topHeaderH = string.IsNullOrWhiteSpace(bc.TopHeader) ? 0 : scale * 12;
-        int barH = scale * 46;
-        int guardExtra = scale * 7;
-        int topPad = scale * 5 + topHeaderH + bearer;
-        int textH = scale * 16;
-        int capH = string.IsNullOrWhiteSpace(caption) ? 0 : scale * 12;
-        int h = topPad + barH + bearer + textH + capH + scale * 4;
+        int topHeaderH = string.IsNullOrWhiteSpace(bc.TopHeader) ? 0 : (int)Math.Round(scale * 10.5);
+        int barH = (int)Math.Round(scale * (isGs1 ? 47.0 : 44.0));
+        int guardExtra = (int)Math.Round(scale * (isGs1 ? 8.4 : 6.0));
+        int topPad = (int)Math.Round(scale * 3.5) + topHeaderH + bearer;
+        float digitCapH = scale * (isGs1 ? 7.6f : 6.6f);
+        float digitBaselineY = topPad + barH + guardExtra + (isGs1 ? scale * 0.2f : scale * 2.5f);
+        int capH = string.IsNullOrWhiteSpace(caption) ? 0 : (int)Math.Round(scale * 9.5);
+        int bottomPad = (int)Math.Round(scale * 3.5);
+        int h = (int)Math.Ceiling(digitBaselineY + (isGs1 ? scale * 1.2f : scale * 4.5f) + bearer + capH + bottomPad);
 
+        string ocrFont = PickOcrBFontName();
         Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+        bmp.SetResolution(300f, 300f);
         using (Graphics g = Graphics.FromImage(bmp)) {
-            g.SmoothingMode = SmoothingMode.None;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             g.Clear(bg);
-
             using (SolidBrush fgBrush = new SolidBrush(fg)) {
                 if (topHeaderH > 0) {
-                    using (Font fh = new Font("Consolas", Math.Max(9f, scale * 5.2f), FontStyle.Bold))
+                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    using (Font fh = new Font(ocrFont, Math.Max(9f, scale * 5.2f), FontStyle.Regular, GraphicsUnit.Pixel))
                     using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                        g.DrawString(bc.TopHeader, fh, fgBrush, new RectangleF(0, scale * 2, w, topHeaderH), sf);
+                        g.DrawString(bc.TopHeader, fh, fgBrush, new RectangleF(0, scale * 1.5f, w, topHeaderH), sf);
                 }
 
                 // GS1 ITF-14 Bearer Box
+                g.SmoothingMode = SmoothingMode.None;
                 if (bc.BearerBox) {
                     int bx = scale * 2, by = topPad - bearer;
                     int bw = w - scale * 4, bh = barH + bearer * 2;
@@ -740,22 +874,42 @@ public static class NillyQrBarcodeEngineV2 {
                     }
                 }
 
-                for (int i = 0; i < bc.Bits.Length; i++) {
-                    if (bc.Bits[i] == '1') {
-                        int x = bearer + (bc.QuietLeft + i) * scale;
-                        int bh = bc.GuardMask[i] ? (barH + guardExtra) : barH;
-                        g.FillRectangle(fgBrush, x, topPad, scale, bh);
-                    }
+                // Draw merged solid bars (zero subpixel seams!)
+                int i = 0;
+                while (i < bc.Bits.Length) {
+                    if (bc.Bits[i] != '1') { i++; continue; }
+                    bool isG = bc.GuardMask[i];
+                    int start = i;
+                    while (i < bc.Bits.Length && bc.Bits[i] == '1' && bc.GuardMask[i] == isG) i++;
+                    int x = bearer + (bc.QuietLeft + start) * scale;
+                    int bw = (i - start) * scale;
+                    int bh = isG ? (barH + guardExtra) : barH;
+                    g.FillRectangle(fgBrush, x, topPad, bw, bh);
                 }
 
-                using (Font f = new Font("Consolas", Math.Max(10f, scale * 6.0f), FontStyle.Bold))
-                using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near })
-                    g.DrawString(bc.HumanText, f, fgBrush, new RectangleF(0, topPad + barH + bearer + scale * 2, w, textH), sf);
+                // Draw crisp anti-aliased OCR-B digits
+                g.SmoothingMode = SmoothingMode.HighQuality;
+                if (isGs1) {
+                    float x0 = bearer + bc.QuietLeft * scale;
+                    for (int s = 0; s < gs1Slots.Count; s++) {
+                        DigitSlot sl = gs1Slots[s];
+                        float cx = x0 + sl.CenterMod * scale;
+                        float ch = digitCapH * sl.HeightScale;
+                        using (GraphicsPath gp = BuildPositionedDigitPath(sl.Glyph, ocrFont, cx, digitBaselineY, ch))
+                            g.FillPath(fgBrush, gp);
+                    }
+                } else {
+                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    using (Font f = new Font(ocrFont, Math.Max(10f, scale * 6.8f), FontStyle.Regular, GraphicsUnit.Pixel))
+                    using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near })
+                        g.DrawString(bc.HumanText, f, fgBrush, new RectangleF(0, topPad + barH + bearer + scale * 1.8f, w, scale * 12f), sf);
+                }
 
                 if (capH > 0) {
-                    using (Font fc = new Font("Segoe UI", Math.Max(9f, scale * 4.4f), FontStyle.Regular))
+                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    using (Font fc = new Font("Segoe UI", Math.Max(9f, scale * 4.4f), FontStyle.Regular, GraphicsUnit.Pixel))
                     using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near })
-                        g.DrawString(caption.Trim(), fc, fgBrush, new RectangleF(0, topPad + barH + bearer + textH, w, capH), sf);
+                        g.DrawString(caption.Trim(), fc, fgBrush, new RectangleF(0, digitBaselineY + bearer + scale * 2.2f, w, capH), sf);
                 }
             }
         }
@@ -763,52 +917,96 @@ public static class NillyQrBarcodeEngineV2 {
     }
 
     public static string RenderBarcodeSvg(BarcodeResult bc, string fgHex, string bgHex, string caption) {
-        const int unit = 3;
-        int bearer = bc.BearerBox ? 10 : 0;
-        int totalW = (bc.QuietLeft + bc.Bits.Length + bc.QuietRight) * unit + bearer * 2;
-        bool hasTop = !string.IsNullOrWhiteSpace(bc.TopHeader);
-        int topHeaderH = hasTop ? 28 : 0;
-        int barH = 120;
-        int guardExtra = 18;
-        int topPad = 14 + topHeaderH + bearer;
-        bool hasCap = !string.IsNullOrWhiteSpace(caption);
-        int totalH = topPad + barH + bearer + 42 + (hasCap ? 26 : 0);
+        const float unit = 3.0f; // 1 module = 3 SVG units (exact 0.330mm at 100% GS1 nominal size!)
+        List<DigitSlot> gs1Slots = BuildGs1DigitSlots(bc);
+        bool isGs1 = gs1Slots.Count > 0;
 
-        StringBuilder sb = new StringBuilder(6144);
+        float bearer = bc.BearerBox ? 10f : 0f;
+        int totalMods = bc.QuietLeft + bc.Bits.Length + bc.QuietRight;
+        float totalW = totalMods * unit + bearer * 2f;
+        bool hasTop = !string.IsNullOrWhiteSpace(bc.TopHeader);
+        float topHeaderH = hasTop ? 30f : 0f;
+        float barH = (isGs1 ? 47.0f : 44.0f) * unit;
+        float guardExtra = (isGs1 ? 8.4f : 6.0f) * unit;
+        float topPad = 3.5f * unit + topHeaderH + bearer;
+        float digitCapH = (isGs1 ? 7.6f : 6.6f) * unit;
+        float digitBaselineY = topPad + barH + guardExtra + (isGs1 ? 0.2f * unit : 2.5f * unit);
+        bool hasCap = !string.IsNullOrWhiteSpace(caption);
+        float capH = hasCap ? 26f : 0f;
+        float totalH = (float)Math.Ceiling(digitBaselineY + (isGs1 ? 1.2f * unit : 4.5f * unit) + bearer + capH + 3.5f * unit);
+
+        // Real-world GS1 physical millimeter dimensions (100% nominal EAN-13 = 37.29mm wide!)
+        double physWmm = (totalW / unit) * 0.330;
+        double physHmm = (totalH / unit) * 0.330;
+
+        string ocrFont = PickOcrBFontName();
+        StringBuilder sb = new StringBuilder(12288);
         sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+        sb.AppendLine("<!-- GS1 / ISO-15420 Print-Ready Vector Barcode | Outlined OCR-B Curves (Zero Font Dependencies) -->");
         sb.AppendLine("<!-- Generated by PC Manager & Tools | created by Nilly graphics (Sotiris Christos) | https://nillygraphics.com/ -->");
-        sb.AppendFormat("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {0} {1}\" width=\"{0}\" height=\"{1}\" shape-rendering=\"crispEdges\">\n", totalW, totalH);
+        sb.AppendFormat(CultureInfo.InvariantCulture,
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {0:0.##} {1:0.##}\" width=\"{2:0.##}mm\" height=\"{3:0.##}mm\" data-format=\"{4}\" data-code=\"{5}\">\n",
+            totalW, totalH, physWmm, physHmm,
+            System.Security.SecurityElement.Escape(bc.Format),
+            System.Security.SecurityElement.Escape(bc.NormalizedText));
         sb.AppendFormat("  <rect width=\"100%\" height=\"100%\" fill=\"{0}\"/>\n", bgHex);
 
         if (hasTop) {
             string escTop = System.Security.SecurityElement.Escape(bc.TopHeader);
-            sb.AppendFormat("  <text x=\"{0}\" y=\"{1}\" text-anchor=\"middle\" font-family=\"Consolas, Courier New, monospace\" font-size=\"17\" font-weight=\"700\" fill=\"{2}\">{3}</text>\n",
-                totalW / 2, 26, fgHex, escTop);
+            sb.AppendFormat(CultureInfo.InvariantCulture,
+                "  <text x=\"{0:0.##}\" y=\"{1:0.##}\" text-anchor=\"middle\" font-family=\"OCR-B 10 BT, OCR-B, Consolas, monospace\" font-size=\"17\" fill=\"{2}\">{3}</text>\n",
+                totalW / 2f, 24f, fgHex, escTop);
         }
 
         if (bc.BearerBox) {
-            sb.AppendFormat("  <rect x=\"{0}\" y=\"{1}\" width=\"{2}\" height=\"{3}\" fill=\"none\" stroke=\"{4}\" stroke-width=\"{5}\"/>\n",
-                bearer / 2 + 4, topPad - bearer / 2, totalW - bearer - 8, barH + bearer, fgHex, bearer);
+            sb.AppendFormat(CultureInfo.InvariantCulture,
+                "  <rect x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{3:0.##}\" fill=\"none\" stroke=\"{4}\" stroke-width=\"{5:0.##}\"/>\n",
+                bearer / 2f + 4f, topPad - bearer / 2f, totalW - bearer - 8f, barH + bearer, fgHex, bearer);
         }
 
-        sb.AppendFormat("  <g fill=\"{0}\">\n", fgHex);
-        for (int i = 0; i < bc.Bits.Length; i++) {
-            if (bc.Bits[i] == '1') {
-                int x = bearer + (bc.QuietLeft + i) * unit;
-                int bh = bc.GuardMask[i] ? (barH + guardExtra) : barH;
-                sb.AppendFormat("    <rect x=\"{0}\" y=\"{1}\" width=\"{2}\" height=\"{3}\"/>\n", x, topPad, unit, bh);
-            }
+        // 1. Merged solid bars (1 clean <rect> per bar — zero anti-alias seams in Illustrator / CorelDRAW!)
+        sb.AppendFormat("  <g id=\"bars\" fill=\"{0}\" shape-rendering=\"crispEdges\">\n", fgHex);
+        int i = 0;
+        while (i < bc.Bits.Length) {
+            if (bc.Bits[i] != '1') { i++; continue; }
+            bool isG = bc.GuardMask[i];
+            int start = i;
+            while (i < bc.Bits.Length && bc.Bits[i] == '1' && bc.GuardMask[i] == isG) i++;
+            float x = bearer + (bc.QuietLeft + start) * unit;
+            float bw = (i - start) * unit;
+            float bh = isG ? (barH + guardExtra) : barH;
+            sb.AppendFormat(CultureInfo.InvariantCulture,
+                "    <rect x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{3:0.##}\"/>\n", x, topPad, bw, bh);
         }
         sb.AppendLine("  </g>");
 
-        string escHuman = System.Security.SecurityElement.Escape(bc.HumanText);
-        sb.AppendFormat("  <text x=\"{0}\" y=\"{1}\" text-anchor=\"middle\" font-family=\"Consolas, Courier New, monospace\" font-size=\"21\" font-weight=\"700\" fill=\"{2}\">{3}</text>\n",
-            totalW / 2, topPad + barH + bearer + 28, fgHex, escHuman);
+        // 2. Outlined vector OCR-B digits (100% font-independent cubic Bezier <path> curves!)
+        if (isGs1) {
+            sb.AppendFormat("  <g id=\"digits-outlined\" fill=\"{0}\">\n", fgHex);
+            float x0 = bearer + bc.QuietLeft * unit;
+            for (int s = 0; s < gs1Slots.Count; s++) {
+                DigitSlot sl = gs1Slots[s];
+                float cx = x0 + sl.CenterMod * unit;
+                float ch = digitCapH * sl.HeightScale;
+                using (GraphicsPath gp = BuildPositionedDigitPath(sl.Glyph, ocrFont, cx, digitBaselineY, ch)) {
+                    string dAttr = GraphicsPathToSvgD(gp);
+                    if (!string.IsNullOrEmpty(dAttr))
+                        sb.AppendFormat("    <path d=\"{0}\"/>\n", dAttr);
+                }
+            }
+            sb.AppendLine("  </g>");
+        } else {
+            string escHuman = System.Security.SecurityElement.Escape(bc.HumanText);
+            sb.AppendFormat(CultureInfo.InvariantCulture,
+                "  <text x=\"{0:0.##}\" y=\"{1:0.##}\" text-anchor=\"middle\" font-family=\"OCR-B 10 BT, OCR-B, Consolas, monospace\" font-size=\"20\" fill=\"{2}\">{3}</text>\n",
+                totalW / 2f, topPad + barH + bearer + 25f, fgHex, escHuman);
+        }
 
         if (hasCap) {
             string escCap = System.Security.SecurityElement.Escape(caption.Trim());
-            sb.AppendFormat("  <text x=\"{0}\" y=\"{1}\" text-anchor=\"middle\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"14\" fill=\"{2}\">{3}</text>\n",
-                totalW / 2, topPad + barH + bearer + 54, fgHex, escCap);
+            sb.AppendFormat(CultureInfo.InvariantCulture,
+                "  <text x=\"{0:0.##}\" y=\"{1:0.##}\" text-anchor=\"middle\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"14\" fill=\"{2}\">{3}</text>\n",
+                totalW / 2f, digitBaselineY + bearer + 22f, fgHex, escCap);
         }
         sb.AppendLine("</svg>");
         return sb.ToString();
@@ -940,6 +1138,9 @@ function Update-QrTemplateFields {
             $ui.LblQRMain.Text = $meta.Hint
             if ($FillSampleIfSwitching) {
                 $ui.TxtQRMain.Text = $meta.Sample
+                if ($ui.TxtQRCaption.Text.Trim() -eq "nillygraphics.com") {
+                    $ui.TxtQRCaption.Text = ""
+                }
             }
         }
     }
@@ -983,7 +1184,7 @@ function Invoke-NillyGenerateCode {
             $bfmt = $ui.CmbBCFormat.SelectedItem.Tag
             $raw  = $ui.TxtQRMain.Text.Trim()
             $bc   = [NillyQrBarcodeEngineV2]::EncodeBarcode($raw, $bfmt)
-            $bmp  = [NillyQrBarcodeEngineV2]::RenderBarcodeBitmap($bc, 4, $fgCol, $bgCol, $caption)
+            $bmp  = [NillyQrBarcodeEngineV2]::RenderBarcodeBitmap($bc, 6, $fgCol, $bgCol, $caption)
             $ui.ImgQRPreview.Source = Convert-BitmapToWpfImage $bmp
             $bmp.Dispose()
 
@@ -1089,7 +1290,7 @@ function Initialize-QrBarcodeTool {
             $bmp = if ($script:QRState.LastMode -eq "QR") {
                 [NillyQrBarcodeEngineV2]::RenderQrBitmap($script:QRState.LastQr, 2048, $fgCol, $bgCol, $script:QRState.LastRounded, $script:QRState.LastCaption)
             } else {
-                [NillyQrBarcodeEngineV2]::RenderBarcodeBitmap($script:QRState.LastBc, 8, $fgCol, $bgCol, $script:QRState.LastCaption)
+                [NillyQrBarcodeEngineV2]::RenderBarcodeBitmap($script:QRState.LastBc, 10, $fgCol, $bgCol, $script:QRState.LastCaption)
             }
             $bmp.SetResolution(300, 300)
             $bmp.Save($dlg.FileName, [System.Drawing.Imaging.ImageFormat]::Png)
