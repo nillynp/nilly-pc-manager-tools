@@ -22,7 +22,7 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$AppVersion = "4.6.5"
+$AppVersion = "4.6.6"
 $AppAuthor  = "created by Nilly graphics (Sotiris Christos)"
 $AppWebsite = "https://nillygraphics.com/"
 $AppRepoApi = "https://api.github.com/repos/nillynp/nilly-pc-manager-tools/releases/latest"
@@ -195,7 +195,7 @@ if (-not $TestOnly) {
 }
 
 [xml]$xaml = @"
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Nilly PC Manager &amp; Tools v4.6.4 — created by Nilly graphics (Sotiris Christos)" Height="700" Width="920" MinHeight="580" MinWidth="740" WindowStartupLocation="CenterScreen" Background="#1D1F20" Foreground="#F2F4F7" FontFamily="Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Nilly PC Manager &amp; Tools v$AppVersion — created by Nilly graphics (Sotiris Christos)" Height="700" Width="920" MinHeight="580" MinWidth="740" WindowStartupLocation="CenterScreen" Background="#1D1F20" Foreground="#F2F4F7" FontFamily="Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
 
     <Window.Resources>
         <SolidColorBrush x:Key="ControlHover" Color="#323538" />
@@ -761,7 +761,7 @@ if (-not $TestOnly) {
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="PC Manager" FontSize="14.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             <Border Grid.Column="1" Background="#27292B" BorderBrush="#36393D" BorderThickness="1" CornerRadius="5" Padding="6,1.5" VerticalAlignment="Center">
-                                <TextBlock Text="v4.6.4" FontSize="10" FontWeight="SemiBold" Foreground="#FC961F" FontFamily="Consolas" />
+                                <TextBlock Text="v$AppVersion" FontSize="10" FontWeight="SemiBold" Foreground="#FC961F" FontFamily="Consolas" />
                             </Border>
                         </Grid>
                         <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
@@ -1396,7 +1396,7 @@ if (-not $TestOnly) {
                                     <Button x:Name="BtnAboutSite" Style="{StaticResource PrimaryButton}" Padding="13,7" FontSize="12"><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="Επίσκεψη Site" VerticalAlignment="Center" Margin="0,0,6,0" /><Path Data="M 2 9 L 9 2 M 4.5 2 L 9 2 L 9 6.5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="11" Height="11" VerticalAlignment="Center" /></StackPanel></Button>
                                 </StackPanel>
                                 <StackPanel Margin="0,0,12,0">
-                                    <TextBlock Text="Nilly PC Manager &amp; Tools v4.6.4" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
+                                    <TextBlock Text="Nilly PC Manager &amp; Tools v$AppVersion" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
                                     <TextBlock Text="created by Nilly graphics (Sotiris Christos)" FontSize="12.5" FontWeight="SemiBold" Foreground="#FC961F" Margin="0,4,0,2" />
                                     <TextBlock Text="https://nillygraphics.com/  •  0 MB RAM στο παρασκήνιο  •  17 Modular QuickTools" FontSize="11.5" Foreground="#8B919A" TextWrapping="Wrap" />
                                 </StackPanel>
