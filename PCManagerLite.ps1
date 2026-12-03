@@ -198,8 +198,41 @@ if (-not $TestOnly) {
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Nilly PC Manager &amp; Tools v4.6.4 — created by Nilly graphics (Sotiris Christos)" Height="700" Width="920" MinHeight="580" MinWidth="740" WindowStartupLocation="CenterScreen" Background="#1D1F20" Foreground="#F2F4F7" FontFamily="Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
 
     <Window.Resources>
+        <SolidColorBrush x:Key="ControlHover" Color="#323538" />
+        <SolidColorBrush x:Key="ControlPressed" Color="#202225" />
+        <SolidColorBrush x:Key="ControlHoverBorder" Color="#54595F" />
+        <Style x:Key="SuiteFocus">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border BorderBrush="#FC961F" BorderThickness="2" CornerRadius="6" Margin="-2" IsHitTestVisible="False" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SuiteButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource SuiteFocus}" />
+            <Setter Property="ToolTipService.ShowsToolTipOnKeyboardFocus" Value="True" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="400" />
+            <Setter Property="ToolTipService.ShowDuration" Value="5000" />
+            <Setter Property="ToolTipService.Placement" Value="Bottom" />
+            <Setter Property="ToolTipService.VerticalOffset" Value="4" />
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45" />
+                    <Setter Property="Cursor" Value="Arrow" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="Button" BasedOn="{StaticResource SuiteButton}" />
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="#222426" />
+            <Setter Property="Foreground" Value="#F2F4F7" />
+            <Setter Property="BorderBrush" Value="#3A3E42" />
+            <Setter Property="Padding" Value="8,4" />
+        </Style>
         <!-- Authentic Ariakit-inspired Navigation Item (left accent rail + subtle dark pill) -->
-        <Style x:Key="NavButton" TargetType="Button">
+        <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource SuiteButton}">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="#9AA0A8" />
             <Setter Property="BorderBrush" Value="Transparent" />
@@ -220,16 +253,19 @@ if (-not $TestOnly) {
                             <Border x:Name="rail" Width="2.5" Height="16" CornerRadius="1.5" Background="Transparent" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="1,0,0,0" />
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#252729" />
-                                <Setter Property="Foreground" Value="#F2F4F7" />
-                            </Trigger>
                             <Trigger Property="Tag" Value="Active">
                                 <Setter TargetName="bd" Property="Background" Value="#27292B" />
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#36393D" />
                                 <Setter TargetName="rail" Property="Background" Value="#FC961F" />
                                 <Setter Property="Foreground" Value="#F2F4F7" />
                                 <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource ControlHover}" />
+                                <Setter Property="Foreground" Value="#F2F4F7" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource ControlPressed}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -238,7 +274,8 @@ if (-not $TestOnly) {
         </Style>
 
         <!-- Minimal Ariakit 32x32 Vector Icon Button -->
-        <Style x:Key="IconButton" TargetType="Button">
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource SuiteButton}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
             <Setter Property="Width" Value="32" />
             <Setter Property="Height" Value="32" />
             <Setter Property="Background" Value="#27292B" />
@@ -255,12 +292,12 @@ if (-not $TestOnly) {
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#303336" />
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#4B5056" />
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource ControlHover}" />
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource ControlHoverBorder}" />
                                 <Setter Property="Foreground" Value="#F2F4F7" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#202224" />
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource ControlPressed}" />
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#FC961F" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
@@ -273,7 +310,7 @@ if (-not $TestOnly) {
         </Style>
 
         <!-- Primary Nilly Orange Action Button -->
-        <Style x:Key="PrimaryButton" TargetType="Button">
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource SuiteButton}">
             <Setter Property="Background" Value="#FC961F" />
             <Setter Property="Foreground" Value="#161819" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -289,10 +326,10 @@ if (-not $TestOnly) {
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#FFA83E" />
+                                <Setter TargetName="bd" Property="Background" Value="#FFA940" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#E07F12" />
+                                <Setter TargetName="bd" Property="Background" Value="#E58414" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="bd" Property="Background" Value="#2F3236" />
@@ -305,7 +342,7 @@ if (-not $TestOnly) {
         </Style>
 
         <!-- Calm Ariakit Positive/Accent Action Button -->
-        <Style x:Key="EmeraldButton" TargetType="Button">
+        <Style x:Key="EmeraldButton" TargetType="Button" BasedOn="{StaticResource SuiteButton}">
             <Setter Property="Background" Value="#1D2E24" />
             <Setter Property="Foreground" Value="#4ADE80" />
             <Setter Property="BorderBrush" Value="#2C523B" />
@@ -338,7 +375,7 @@ if (-not $TestOnly) {
         </Style>
 
         <!-- Ariakit Secondary Hairline Button -->
-        <Style x:Key="SecondaryButton" TargetType="Button">
+        <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource SuiteButton}">
             <Setter Property="Background" Value="#27292B" />
             <Setter Property="Foreground" Value="#E5E7EB" />
             <Setter Property="BorderBrush" Value="#36393D" />
@@ -355,12 +392,12 @@ if (-not $TestOnly) {
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#303336" />
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#4B5056" />
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource ControlHover}" />
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource ControlHoverBorder}" />
                                 <Setter Property="Foreground" Value="#F2F4F7" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#202224" />
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource ControlPressed}" />
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#FC961F" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
@@ -398,7 +435,7 @@ if (-not $TestOnly) {
         </Style>
 
         <!-- Subtle Ariakit Interactive Card Button -->
-        <Style x:Key="CardButton" TargetType="Button">
+        <Style x:Key="CardButton" TargetType="Button" BasedOn="{StaticResource SuiteButton}">
             <Setter Property="Background" Value="#222426" />
             <Setter Property="Foreground" Value="#F2F4F7" />
             <Setter Property="BorderBrush" Value="#323539" />
@@ -414,11 +451,11 @@ if (-not $TestOnly) {
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#27292B" />
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#4B5056" />
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource ControlHover}" />
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource ControlHoverBorder}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#202224" />
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource ControlPressed}" />
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#FC961F" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -427,7 +464,7 @@ if (-not $TestOnly) {
             </Setter>
         </Style>
 
-        <Style x:Key="LinkButton" TargetType="Button">
+        <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource SuiteButton}">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="#FC961F" />
             <Setter Property="BorderThickness" Value="0" />
