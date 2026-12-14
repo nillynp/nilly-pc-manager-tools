@@ -22,7 +22,7 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$AppVersion = "4.7.0"
+$AppVersion = "4.7.1"
 $AppAuthor  = "created by Nilly graphics (Sotiris Christos)"
 $AppWebsite = "https://nillygraphics.com/"
 $AppRepoApi = "https://api.github.com/repos/nillynp/nilly-pc-manager-tools/releases/latest"
@@ -1627,10 +1627,16 @@ if (-not $TestOnly) {
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
                                             <TextBlock Text="Στυλ QR" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
-                                            <ComboBox x:Name="CmbQRStyle" SelectedIndex="0" FontSize="12" Padding="7,5">
-                                                <ComboBoxItem Content="Πλαϊνή κάρτα" Tag="SIDE_CARD" />
-                                                <ComboBoxItem Content="Κάτω κάρτα" Tag="BOTTOM_CARD" />
-                                                <ComboBoxItem Content="Κλασικό QR" Tag="CLASSIC" />
+                                            <ComboBox x:Name="CmbQRStyle" SelectedIndex="1" FontSize="12" Padding="7,5">
+                                                <ComboBoxItem Content="Απλό QR (Χωρίς πλαίσιο)" Tag="CLASSIC" />
+                                                <ComboBoxItem Content="Κάτω κάρτα (Ίσια)" Tag="BOTTOM_CARD" />
+                                                <ComboBoxItem Content="Πάνω κάρτα (Ίσια)" Tag="TOP_CARD" />
+                                                <ComboBoxItem Content="Πλαϊνή δεξιά (Ίσια)" Tag="SIDE_RIGHT_STRAIGHT" />
+                                                <ComboBoxItem Content="Πλαϊνή αριστερά (Ίσια)" Tag="SIDE_LEFT_STRAIGHT" />
+                                                <ComboBoxItem Content="Πλαϊνή δεξιά (90°)" Tag="SIDE_CARD" />
+                                                <ComboBoxItem Content="Περίγραμμα + Κάτω Badge" Tag="OUTLINE_BADGE" />
+                                                <ComboBoxItem Content="Στρογγυλεμένο πλαίσιο" Tag="ROUNDED_FRAME" />
+                                                <ComboBoxItem Content="Γωνίες σκόπευσης (Scan)" Tag="CORNERS_FRAME" />
                                             </ComboBox>
                                         </StackPanel>
                                         <StackPanel x:Name="PanelQRCaptionRow" Grid.Column="2" Visibility="Collapsed">
@@ -1725,51 +1731,51 @@ if (-not $TestOnly) {
 
                                 <!-- Row 4: Clean Minimal Color Strip + Χωρίς φόντο -->
                                 <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
-                                    <StackPanel Margin="0,0,10,4">
+                                    <StackPanel Margin="0,0,8,4">
                                         <TextBlock Text="Χρώμα" FontSize="10.5" Foreground="#8B919A" Margin="0,0,0,3" />
                                         <StackPanel Orientation="Horizontal">
-                                            <Border x:Name="SwatchQRFg" Width="18" Height="26" CornerRadius="4,0,0,4" Background="#142B5E" BorderBrush="#36393D" BorderThickness="1,1,0,1" />
-                                            <TextBox x:Name="TxtQRFg" Text="#142B5E" Width="74" FontFamily="Consolas" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="6,4" FontSize="11.5" />
+                                            <Border x:Name="SwatchQRFg" Width="16" Height="26" CornerRadius="4,0,0,4" Background="#142B5E" BorderBrush="#36393D" BorderThickness="1,1,0,1" />
+                                            <TextBox x:Name="TxtQRFg" Text="#142B5E" Width="68" FontFamily="Consolas" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="5,4" FontSize="11.5" />
                                         </StackPanel>
                                     </StackPanel>
-                                    <StackPanel x:Name="PanelQRAccent" Margin="0,0,10,4">
+                                    <StackPanel x:Name="PanelQRAccent" Margin="0,0,8,4">
                                         <TextBlock Text="Tab" FontSize="10.5" Foreground="#8B919A" Margin="0,0,0,3" />
                                         <StackPanel Orientation="Horizontal">
-                                            <Border x:Name="SwatchQRAccent" Width="18" Height="26" CornerRadius="4,0,0,4" Background="#E31E24" BorderBrush="#36393D" BorderThickness="1,1,0,1" />
-                                            <TextBox x:Name="TxtQRAccent" Text="#E31E24" Width="74" FontFamily="Consolas" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="6,4" FontSize="11.5" />
+                                            <Border x:Name="SwatchQRAccent" Width="16" Height="26" CornerRadius="4,0,0,4" Background="#E31E24" BorderBrush="#36393D" BorderThickness="1,1,0,1" />
+                                            <TextBox x:Name="TxtQRAccent" Text="#E31E24" Width="68" FontFamily="Consolas" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="5,4" FontSize="11.5" />
                                         </StackPanel>
                                     </StackPanel>
-                                    <StackPanel Margin="0,0,12,4">
+                                    <StackPanel Margin="0,0,10,4">
                                         <TextBlock Text="Φόντο" FontSize="10.5" Foreground="#8B919A" Margin="0,0,0,3" />
                                         <StackPanel Orientation="Horizontal">
-                                            <Border x:Name="SwatchQRBg" Width="18" Height="26" CornerRadius="4,0,0,4" Background="#FFFFFF" BorderBrush="#36393D" BorderThickness="1,1,0,1" />
-                                            <TextBox x:Name="TxtQRBg" Text="#FFFFFF" Width="74" FontFamily="Consolas" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="6,4" FontSize="11.5" />
+                                            <Border x:Name="SwatchQRBg" Width="16" Height="26" CornerRadius="4,0,0,4" Background="#FFFFFF" BorderBrush="#36393D" BorderThickness="1,1,0,1" />
+                                            <TextBox x:Name="TxtQRBg" Text="#FFFFFF" Width="68" FontFamily="Consolas" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="5,4" FontSize="11.5" />
                                         </StackPanel>
                                     </StackPanel>
                                     <CheckBox x:Name="ChkQRTransparent" Content="Χωρίς φόντο" FontSize="11.5" Foreground="#E5E7EB" VerticalAlignment="Bottom" Margin="0,0,0,8" />
                                 </WrapPanel>
 
-                                <!-- Row 5: Compact QR Print Row (Size / ECC / Dots / Logo) -->
+                                <!-- Row 5: Single-Line Compact QR Print Row (Size / ECC / Dots / Logo) -->
                                 <WrapPanel x:Name="PanelQRExtras" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,0">
-                                        <TextBlock Text="Μέγεθος:" FontSize="11" Foreground="#8B919A" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                        <ComboBox x:Name="CmbQRSizeMm" SelectedIndex="1" Width="72" FontSize="11.5" Padding="5,3">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,8,0">
+                                        <TextBlock Text="Μέγεθος:" FontSize="11" Foreground="#8B919A" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                        <ComboBox x:Name="CmbQRSizeMm" SelectedIndex="1" Width="70" FontSize="11" Padding="5,3">
                                             <ComboBoxItem Content="25 mm" Tag="25" />
                                             <ComboBoxItem Content="30 mm" Tag="30" />
                                             <ComboBoxItem Content="40 mm" Tag="40" />
                                             <ComboBoxItem Content="50 mm" Tag="50" />
                                         </ComboBox>
                                     </StackPanel>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,0">
-                                        <TextBlock Text="ECC:" FontSize="11" Foreground="#8B919A" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                        <ComboBox x:Name="CmbQREcc" SelectedIndex="2" Width="68" FontSize="11.5" Padding="5,3">
-                                            <ComboBoxItem Content="L 7%" Tag="0" />
-                                            <ComboBoxItem Content="M 15%" Tag="1" />
-                                            <ComboBoxItem Content="Q 25%" Tag="2" />
-                                            <ComboBoxItem Content="H 30%" Tag="3" />
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,8,0">
+                                        <TextBlock Text="ECC:" FontSize="11" Foreground="#8B919A" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                        <ComboBox x:Name="CmbQREcc" SelectedIndex="2" Width="74" FontSize="11" Padding="5,3">
+                                            <ComboBoxItem Content="L (7%)" Tag="0" />
+                                            <ComboBoxItem Content="M (15%)" Tag="1" />
+                                            <ComboBoxItem Content="Q (25%)" Tag="2" />
+                                            <ComboBoxItem Content="H (30%)" Tag="3" />
                                         </ComboBox>
                                     </StackPanel>
-                                    <CheckBox x:Name="ChkQRRounded" Content="Dots" FontSize="11.5" VerticalAlignment="Center" Margin="0,2,10,0" />
+                                    <CheckBox x:Name="ChkQRRounded" Content="Dots" FontSize="11" VerticalAlignment="Center" Margin="0,2,8,0" />
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,0">
                                         <Button x:Name="BtnQRPickLogo" Content="Logo..." Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11" />
                                         <Button x:Name="BtnQRClearLogo" Content="×" Style="{StaticResource SecondaryButton}" Padding="6,3" FontSize="11" Margin="4,0,0,0" Visibility="Collapsed" ToolTip="Αφαίρεση Logo" />

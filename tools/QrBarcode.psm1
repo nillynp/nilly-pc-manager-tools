@@ -15,7 +15,7 @@ Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
 
-if (-not ([System.Management.Automation.PSTypeName]'NillyQrBarcodeEngineV4').Type) {
+if (-not ([System.Management.Automation.PSTypeName]'NillyQrBarcodeEngineV5').Type) {
     Add-Type -ReferencedAssemblies @('System.Drawing') -TypeDefinition @"
 using System;
 using System.Collections.Generic;
@@ -27,7 +27,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
-public static class NillyQrBarcodeEngineV4 {
+public static class NillyQrBarcodeEngineV5 {
     // =========================================================================
     // 1. ISO/IEC 18004 QR CODE ENCODER (Versions 1-20, Byte Mode UTF-8, L/M/Q/H)
     // =========================================================================
@@ -426,14 +426,38 @@ public static class NillyQrBarcodeEngineV4 {
     private sealed class QrCardLayout {
         public string Style;
         public float TotalW, TotalH;
-        public float FramePad, InnerR, OuterR, GapW;
-        public float LeftX, LeftY, LeftW, LeftH;
+        public float FramePad, InnerR, OuterR, GapW, StrokeW;
+        public float FrameX, FrameY, FrameW, FrameH;
         public float InnerX, InnerY, InnerSize;
         public float TabX, TabY, TabW, TabH;
         public float QrDrawX, QrDrawY, QrDrawSize, ModPx;
         public float LogoBoxX, LogoBoxY, LogoBoxSize, LogoBoxR;
         public double PhysWmm, PhysHmm;
         public float CapH;
+    }
+
+    private sealed class QrChromeShapes : IDisposable {
+        public List<GraphicsPath> FgFills = new List<GraphicsPath>();
+        public List<GraphicsPath> BgFills = new List<GraphicsPath>();
+        public List<GraphicsPath> AccentFills = new List<GraphicsPath>();
+        public List<GraphicsPath> TabTextFills = new List<GraphicsPath>();
+        public List<GraphicsPath> FgTextFills = new List<GraphicsPath>();
+        public List<GraphicsPath> FgStrokes = new List<GraphicsPath>();
+        public List<GraphicsPath> AccentStrokes = new List<GraphicsPath>();
+        public GraphicsPath CutoutOuter = null;
+        public GraphicsPath CutoutInner = null;
+        public float StrokeWidth = 0f;
+        public void Dispose() {
+            foreach (var p in FgFills) p.Dispose();
+            foreach (var p in BgFills) p.Dispose();
+            foreach (var p in AccentFills) p.Dispose();
+            foreach (var p in TabTextFills) p.Dispose();
+            foreach (var p in FgTextFills) p.Dispose();
+            foreach (var p in FgStrokes) p.Dispose();
+            foreach (var p in AccentStrokes) p.Dispose();
+            if (CutoutOuter != null) CutoutOuter.Dispose();
+            if (CutoutInner != null) CutoutInner.Dispose();
+        }
     }
 
     private static QrCardLayout ComputeQrLayout(QrResult qr, float refSize, QrRenderOptions opt, string caption) {
@@ -443,62 +467,90 @@ public static class NillyQrBarcodeEngineV4 {
 
         QrCardLayout lo = new QrCardLayout();
         lo.Style = st;
+        lo.InnerSize = refSize;
+        lo.FramePad = refSize * 0.048f;
+        lo.InnerR = refSize * 0.070f;
+        lo.OuterR = lo.InnerR + lo.FramePad; // Concentric corner geometry!
+        lo.GapW = refSize * 0.022f;
+        lo.StrokeW = refSize * 0.026f;
 
-        if (st == "SIDE_CARD") {
-            lo.InnerSize = refSize;
-            lo.FramePad = refSize * 0.048f;
-            lo.InnerR = refSize * 0.070f;
-            lo.OuterR = lo.InnerR + lo.FramePad; // Concentric corner geometry!
-            lo.GapW = refSize * 0.022f;
-            lo.LeftX = 0f; lo.LeftY = 0f;
-            lo.LeftW = lo.InnerSize + lo.FramePad * 2f;
-            lo.LeftH = lo.LeftW;
-            lo.InnerX = lo.FramePad;
-            lo.InnerY = lo.FramePad;
-            lo.TabW = refSize * 0.345f;
-            lo.TabH = lo.LeftH;
-            lo.TabX = lo.LeftW + lo.GapW;
-            lo.TabY = 0f;
-            lo.TotalW = lo.TabX + lo.TabW;
-            lo.TotalH = lo.LeftH;
+        float quietPx = lo.InnerSize * 0.072f;
+        bool widthBasedMm = true;
 
-            float quietPx = lo.InnerSize * 0.072f;
-            lo.QrDrawX = lo.InnerX + quietPx;
-            lo.QrDrawY = lo.InnerY + quietPx;
-            lo.QrDrawSize = lo.InnerSize - quietPx * 2f;
-            lo.ModPx = lo.QrDrawSize / qr.Size;
-
-            lo.PhysHmm = sizeMm;
-            lo.PhysWmm = sizeMm * (lo.TotalW / lo.TotalH);
+        if (st == "BOTTOM_CARD") {
+            lo.FrameX = 0f; lo.FrameY = 0f;
+            lo.FrameW = lo.InnerSize + lo.FramePad * 2f; lo.FrameH = lo.FrameW;
+            lo.InnerX = lo.FramePad; lo.InnerY = lo.FramePad;
+            lo.TabX = 0f; lo.TabY = lo.FrameH + lo.GapW;
+            lo.TabW = lo.FrameW; lo.TabH = refSize * 0.285f;
+            lo.TotalW = lo.FrameW; lo.TotalH = lo.TabY + lo.TabH;
         }
-        else if (st == "BOTTOM_CARD") {
-            lo.InnerSize = refSize;
-            lo.FramePad = refSize * 0.048f;
-            lo.InnerR = refSize * 0.070f;
-            lo.OuterR = lo.InnerR + lo.FramePad;
-            lo.GapW = refSize * 0.022f;
-            lo.LeftX = 0f; lo.LeftY = 0f;
-            lo.LeftW = lo.InnerSize + lo.FramePad * 2f;
-            lo.LeftH = lo.LeftW;
-            lo.InnerX = lo.FramePad;
-            lo.InnerY = lo.FramePad;
-            lo.TabX = 0f;
-            lo.TabY = lo.LeftH + lo.GapW;
-            lo.TabW = lo.LeftW;
-            lo.TabH = refSize * 0.285f;
-            lo.TotalW = lo.LeftW;
-            lo.TotalH = lo.TabY + lo.TabH;
-
-            float quietPx = lo.InnerSize * 0.072f;
-            lo.QrDrawX = lo.InnerX + quietPx;
-            lo.QrDrawY = lo.InnerY + quietPx;
-            lo.QrDrawSize = lo.InnerSize - quietPx * 2f;
-            lo.ModPx = lo.QrDrawSize / qr.Size;
-
-            lo.PhysWmm = sizeMm;
-            lo.PhysHmm = sizeMm * (lo.TotalH / lo.TotalW);
+        else if (st == "TOP_CARD") {
+            lo.FrameW = lo.InnerSize + lo.FramePad * 2f; lo.FrameH = lo.FrameW;
+            lo.TabX = 0f; lo.TabY = 0f;
+            lo.TabW = lo.FrameW; lo.TabH = refSize * 0.285f;
+            lo.FrameX = 0f; lo.FrameY = lo.TabH + lo.GapW;
+            lo.InnerX = lo.FramePad; lo.InnerY = lo.FrameY + lo.FramePad;
+            lo.TotalW = lo.FrameW; lo.TotalH = lo.FrameY + lo.FrameH;
         }
-        else { // CLASSIC
+        else if (st == "SIDE_CARD") {
+            widthBasedMm = false;
+            lo.FrameX = 0f; lo.FrameY = 0f;
+            lo.FrameW = lo.InnerSize + lo.FramePad * 2f; lo.FrameH = lo.FrameW;
+            lo.InnerX = lo.FramePad; lo.InnerY = lo.FramePad;
+            lo.TabW = refSize * 0.345f; lo.TabH = lo.FrameH;
+            lo.TabX = lo.FrameW + lo.GapW; lo.TabY = 0f;
+            lo.TotalW = lo.TabX + lo.TabW; lo.TotalH = lo.FrameH;
+        }
+        else if (st == "SIDE_RIGHT_STRAIGHT") {
+            widthBasedMm = false;
+            lo.FrameX = 0f; lo.FrameY = 0f;
+            lo.FrameW = lo.InnerSize + lo.FramePad * 2f; lo.FrameH = lo.FrameW;
+            lo.InnerX = lo.FramePad; lo.InnerY = lo.FramePad;
+            lo.TabW = refSize * 0.64f; lo.TabH = lo.FrameH;
+            lo.TabX = lo.FrameW + lo.GapW; lo.TabY = 0f;
+            lo.TotalW = lo.TabX + lo.TabW; lo.TotalH = lo.FrameH;
+        }
+        else if (st == "SIDE_LEFT_STRAIGHT") {
+            widthBasedMm = false;
+            lo.FrameW = lo.InnerSize + lo.FramePad * 2f; lo.FrameH = lo.FrameW;
+            lo.TabX = 0f; lo.TabY = 0f;
+            lo.TabW = refSize * 0.64f; lo.TabH = lo.FrameH;
+            lo.FrameX = lo.TabW + lo.GapW; lo.FrameY = 0f;
+            lo.InnerX = lo.FrameX + lo.FramePad; lo.InnerY = lo.FramePad;
+            lo.TotalW = lo.FrameX + lo.FrameW; lo.TotalH = lo.FrameH;
+        }
+        else if (st == "OUTLINE_BADGE") {
+            lo.StrokeW = refSize * 0.024f;
+            lo.FrameX = lo.StrokeW; lo.FrameY = lo.StrokeW;
+            lo.FrameW = lo.InnerSize + lo.FramePad * 1.4f; lo.FrameH = lo.FrameW;
+            lo.InnerX = lo.FrameX + lo.FramePad * 0.7f; lo.InnerY = lo.FrameY + lo.FramePad * 0.7f;
+            lo.TabW = lo.FrameW * 0.90f; lo.TabH = refSize * 0.24f;
+            lo.TabX = lo.FrameX + (lo.FrameW - lo.TabW) * 0.5f;
+            lo.TabY = lo.FrameY + lo.FrameH + refSize * 0.055f;
+            lo.TotalW = lo.FrameW + lo.StrokeW * 2f;
+            lo.TotalH = lo.TabY + lo.TabH + lo.StrokeW;
+        }
+        else if (st == "ROUNDED_FRAME") {
+            lo.FrameX = 0f; lo.FrameY = 0f;
+            lo.FrameW = lo.InnerSize + lo.FramePad * 2f; lo.FrameH = lo.FrameW;
+            lo.InnerX = lo.FramePad; lo.InnerY = lo.FramePad;
+            lo.TotalW = lo.FrameW; lo.TotalH = lo.FrameH;
+        }
+        else if (st == "CORNERS_FRAME") {
+            lo.StrokeW = refSize * 0.036f;
+            float pad = lo.StrokeW * 1.15f;
+            lo.FrameX = pad; lo.FrameY = pad;
+            lo.FrameW = lo.InnerSize + pad * 0.5f; lo.FrameH = lo.FrameW;
+            lo.InnerX = lo.FrameX + pad * 0.25f; lo.InnerY = lo.FrameY + pad * 0.25f;
+            bool hasAnyLbl = !string.IsNullOrWhiteSpace(opt.LabelLine1) || !string.IsNullOrWhiteSpace(opt.LabelLine2);
+            lo.TabX = 0f; lo.TabY = lo.FrameY + lo.FrameH + pad * 0.9f;
+            lo.TabW = lo.FrameW + pad * 2f;
+            lo.TabH = hasAnyLbl ? refSize * 0.22f : 0f;
+            lo.TotalW = lo.TabW;
+            lo.TotalH = lo.TabY + lo.TabH + (hasAnyLbl ? pad * 0.4f : pad * 0.2f);
+        }
+        else { // CLASSIC (Απλό QR χωρίς πλαίσιο)
             const int quiet = 4;
             int totalMod = qr.Size + quiet * 2;
             lo.CapH = string.IsNullOrWhiteSpace(caption) ? 0f : Math.Max(refSize * 0.095f, 24f);
@@ -508,17 +560,134 @@ public static class NillyQrBarcodeEngineV4 {
             lo.QrDrawX = quiet * lo.ModPx;
             lo.QrDrawY = quiet * lo.ModPx;
             lo.QrDrawSize = qr.Size * lo.ModPx;
-
             lo.PhysWmm = sizeMm;
             lo.PhysHmm = sizeMm * (lo.TotalH / lo.TotalW);
+
+            lo.LogoBoxSize = lo.QrDrawSize * 0.22f;
+            lo.LogoBoxX = lo.QrDrawX + (lo.QrDrawSize - lo.LogoBoxSize) * 0.5f;
+            lo.LogoBoxY = lo.QrDrawY + (lo.QrDrawSize - lo.LogoBoxSize) * 0.5f;
+            lo.LogoBoxR = lo.LogoBoxSize * 0.18f;
+            return lo;
         }
 
-        // Optional center logo badge (20% of QR area — safe with ECC Q/H)
+        lo.QrDrawX = lo.InnerX + quietPx;
+        lo.QrDrawY = lo.InnerY + quietPx;
+        lo.QrDrawSize = lo.InnerSize - quietPx * 2f;
+        lo.ModPx = lo.QrDrawSize / qr.Size;
+
+        if (widthBasedMm) {
+            lo.PhysWmm = sizeMm;
+            lo.PhysHmm = sizeMm * (lo.TotalH / lo.TotalW);
+        } else {
+            lo.PhysHmm = sizeMm;
+            lo.PhysWmm = sizeMm * (lo.TotalW / lo.TotalH);
+        }
+
         lo.LogoBoxSize = lo.QrDrawSize * 0.22f;
         lo.LogoBoxX = lo.QrDrawX + (lo.QrDrawSize - lo.LogoBoxSize) * 0.5f;
         lo.LogoBoxY = lo.QrDrawY + (lo.QrDrawSize - lo.LogoBoxSize) * 0.5f;
         lo.LogoBoxR = lo.LogoBoxSize * 0.18f;
         return lo;
+    }
+
+    private static void AddTwoLineTextPaths(List<GraphicsPath> dst, string l1, string l2, string fontName, float cx, float cy, float cap1, float cap2, float offsetY, float maxSpan, float angleDeg) {
+        l1 = (l1 ?? "").Trim(); l2 = (l2 ?? "").Trim();
+        bool h1 = l1.Length > 0, h2 = l2.Length > 0;
+        if (h1 && h2) {
+            if (Math.Abs(angleDeg) > 45f) {
+                dst.Add(BuildRotatedTextPath(l1, fontName, FontStyle.Bold, cx - offsetY, cy, cap1, maxSpan, angleDeg));
+                dst.Add(BuildRotatedTextPath(l2, fontName, FontStyle.Regular, cx + offsetY * 1.04f, cy, cap2, maxSpan, angleDeg));
+            } else {
+                dst.Add(BuildRotatedTextPath(l1, fontName, FontStyle.Bold, cx, cy - offsetY, cap1, maxSpan, 0f));
+                dst.Add(BuildRotatedTextPath(l2, fontName, FontStyle.Regular, cx, cy + offsetY * 1.08f, cap2, maxSpan, 0f));
+            }
+        } else if (h1 || h2) {
+            dst.Add(BuildRotatedTextPath(h1 ? l1 : l2, fontName, FontStyle.Bold, cx, cy, cap1 * 1.15f, maxSpan, angleDeg));
+        }
+    }
+
+    private static QrChromeShapes BuildQrChromeShapes(QrCardLayout lo, QrRenderOptions opt, string lblFont, string caption) {
+        QrChromeShapes sh = new QrChromeShapes();
+        sh.StrokeWidth = lo.StrokeW;
+        string st = lo.Style;
+
+        if (st == "BOTTOM_CARD" || st == "TOP_CARD" || st == "SIDE_CARD" || st == "SIDE_RIGHT_STRAIGHT" || st == "SIDE_LEFT_STRAIGHT" || st == "ROUNDED_FRAME") {
+            float rTL = lo.OuterR, rTR = lo.OuterR, rBR = lo.OuterR, rBL = lo.OuterR;
+            if (st == "BOTTOM_CARD") { rBR = 0f; rBL = 0f; }
+            else if (st == "TOP_CARD") { rTL = 0f; rTR = 0f; }
+            else if (st == "SIDE_CARD" || st == "SIDE_RIGHT_STRAIGHT") { rTR = 0f; rBR = 0f; }
+            else if (st == "SIDE_LEFT_STRAIGHT") { rTL = 0f; rBL = 0f; }
+
+            GraphicsPath frameP = CreatePartialRoundedRectPath(lo.FrameX, lo.FrameY, lo.FrameW, lo.FrameH, rTL, rTR, rBR, rBL);
+            GraphicsPath innerP = CreatePartialRoundedRectPath(lo.InnerX, lo.InnerY, lo.InnerSize, lo.InnerSize, lo.InnerR, lo.InnerR, lo.InnerR, lo.InnerR);
+
+            if (opt.TransparentBg) {
+                sh.CutoutOuter = frameP;
+                sh.CutoutInner = innerP;
+            } else {
+                sh.FgFills.Add(frameP);
+                sh.BgFills.Add(innerP);
+                if (st == "BOTTOM_CARD")
+                    sh.BgFills.Add(CreatePartialRoundedRectPath(0f, lo.FrameH, lo.FrameW, lo.GapW, 0f, 0f, 0f, 0f));
+                else if (st == "TOP_CARD")
+                    sh.BgFills.Add(CreatePartialRoundedRectPath(0f, lo.TabH, lo.FrameW, lo.GapW, 0f, 0f, 0f, 0f));
+                else if (st == "SIDE_CARD" || st == "SIDE_RIGHT_STRAIGHT")
+                    sh.BgFills.Add(CreatePartialRoundedRectPath(lo.FrameW, 0f, lo.GapW, lo.FrameH, 0f, 0f, 0f, 0f));
+                else if (st == "SIDE_LEFT_STRAIGHT")
+                    sh.BgFills.Add(CreatePartialRoundedRectPath(lo.TabW, 0f, lo.GapW, lo.FrameH, 0f, 0f, 0f, 0f));
+            }
+
+            if (st != "ROUNDED_FRAME") {
+                float tTL = 0f, tTR = 0f, tBR = 0f, tBL = 0f;
+                if (st == "BOTTOM_CARD") { tBR = lo.OuterR; tBL = lo.OuterR; }
+                else if (st == "TOP_CARD") { tTL = lo.OuterR; tTR = lo.OuterR; }
+                else if (st == "SIDE_CARD" || st == "SIDE_RIGHT_STRAIGHT") { tTR = lo.OuterR; tBR = lo.OuterR; }
+                else if (st == "SIDE_LEFT_STRAIGHT") { tTL = lo.OuterR; tBL = lo.OuterR; }
+                sh.AccentFills.Add(CreatePartialRoundedRectPath(lo.TabX, lo.TabY, lo.TabW, lo.TabH, tTL, tTR, tBR, tBL));
+
+                float midX = lo.TabX + lo.TabW * 0.5f, midY = lo.TabY + lo.TabH * 0.5f;
+                if (st == "BOTTOM_CARD" || st == "TOP_CARD") {
+                    AddTwoLineTextPaths(sh.TabTextFills, opt.LabelLine1, opt.LabelLine2, lblFont, midX, midY, lo.TabH * 0.27f, lo.TabH * 0.20f, lo.TabH * 0.185f, lo.TabW - lo.OuterR * 1.4f, 0f);
+                } else if (st == "SIDE_CARD") {
+                    AddTwoLineTextPaths(sh.TabTextFills, opt.LabelLine1, opt.LabelLine2, lblFont, midX, midY, lo.TabW * 0.215f, lo.TabW * 0.165f, lo.TabW * 0.175f, lo.TabH - lo.OuterR * 1.45f, -90f);
+                } else {
+                    AddTwoLineTextPaths(sh.TabTextFills, opt.LabelLine1, opt.LabelLine2, lblFont, midX, midY, lo.TabH * 0.095f, lo.TabH * 0.072f, lo.TabH * 0.056f, lo.TabW - lo.OuterR * 0.85f, 0f);
+                }
+            }
+        }
+        else if (st == "OUTLINE_BADGE") {
+            GraphicsPath boxP = CreatePartialRoundedRectPath(lo.FrameX, lo.FrameY, lo.FrameW, lo.FrameH, lo.OuterR * 0.85f, lo.OuterR * 0.85f, lo.OuterR * 0.85f, lo.OuterR * 0.85f);
+            if (!opt.TransparentBg) sh.BgFills.Add((GraphicsPath)boxP.Clone());
+            sh.FgStrokes.Add(boxP);
+
+            float pillR = lo.TabH * 0.5f;
+            sh.AccentFills.Add(CreatePartialRoundedRectPath(lo.TabX, lo.TabY, lo.TabW, lo.TabH, pillR, pillR, pillR, pillR));
+            float midX = lo.TabX + lo.TabW * 0.5f, midY = lo.TabY + lo.TabH * 0.5f;
+            AddTwoLineTextPaths(sh.TabTextFills, opt.LabelLine1, opt.LabelLine2, lblFont, midX, midY, lo.TabH * 0.30f, lo.TabH * 0.22f, lo.TabH * 0.20f, lo.TabW - pillR * 1.6f, 0f);
+        }
+        else if (st == "CORNERS_FRAME") {
+            if (!opt.TransparentBg) {
+                sh.BgFills.Add(CreatePartialRoundedRectPath(0f, 0f, lo.TotalW, lo.TotalH, lo.OuterR * 0.6f, lo.OuterR * 0.6f, lo.OuterR * 0.6f, lo.OuterR * 0.6f));
+            }
+            float x0 = lo.FrameX, y0 = lo.FrameY, x1 = lo.FrameX + lo.FrameW, y1 = lo.FrameY + lo.FrameH;
+            float arm = lo.FrameW * 0.19f, r = lo.FrameW * 0.065f;
+            GraphicsPath tl = new GraphicsPath(); tl.AddLine(x0, y0 + arm, x0, y0 + r); tl.AddArc(x0, y0, r * 2f, r * 2f, 180f, 90f); tl.AddLine(x0 + r, y0, x0 + arm, y0); sh.AccentStrokes.Add(tl);
+            GraphicsPath tr = new GraphicsPath(); tr.AddLine(x1 - arm, y0, x1 - r, y0); tr.AddArc(x1 - r * 2f, y0, r * 2f, r * 2f, 270f, 90f); tr.AddLine(x1, y0 + r, x1, y0 + arm); sh.AccentStrokes.Add(tr);
+            GraphicsPath br = new GraphicsPath(); br.AddLine(x1, y1 - arm, x1, y1 - r); br.AddArc(x1 - r * 2f, y1 - r * 2f, r * 2f, r * 2f, 0f, 90f); br.AddLine(x1 - r, y1, x1 - arm, y1); sh.AccentStrokes.Add(br);
+            GraphicsPath bl = new GraphicsPath(); bl.AddLine(x0 + arm, y1, x0 + r, y1); bl.AddArc(x0, y1 - r * 2f, r * 2f, r * 2f, 90f, 90f); bl.AddLine(x0, y1 - r, x0, y1 - arm); sh.AccentStrokes.Add(bl);
+
+            if (lo.TabH > 1f) {
+                float midX = lo.TabX + lo.TabW * 0.5f, midY = lo.TabY + lo.TabH * 0.48f;
+                AddTwoLineTextPaths(sh.FgTextFills, opt.LabelLine1, opt.LabelLine2, lblFont, midX, midY, lo.TabH * 0.34f, lo.TabH * 0.24f, lo.TabH * 0.22f, lo.TabW * 0.88f, 0f);
+            }
+        }
+        else { // CLASSIC
+            if (!opt.TransparentBg)
+                sh.BgFills.Add(CreatePartialRoundedRectPath(0f, 0f, lo.TotalW, lo.TotalH, 0f, 0f, 0f, 0f));
+            if (lo.CapH > 0)
+                sh.FgTextFills.Add(BuildRotatedTextPath(caption.Trim(), lblFont, FontStyle.Bold, lo.TotalW * 0.5f, lo.TotalW + lo.CapH * 0.48f, lo.CapH * 0.42f, lo.TotalW * 0.9f, 0f));
+        }
+        return sh;
     }
 
     public static string GetQrPhysicalDimsText(QrResult qr, QrRenderOptions opt, string caption) {
@@ -539,88 +708,35 @@ public static class NillyQrBarcodeEngineV4 {
         Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
         bmp.SetResolution(300f, 300f);
         try {
+            using (QrChromeShapes sh = BuildQrChromeShapes(lo, opt, lblFont, caption))
             using (Graphics g = Graphics.FromImage(bmp)) {
-                bool isCard = (lo.Style == "SIDE_CARD" || lo.Style == "BOTTOM_CARD");
-                g.Clear((isCard || opt.TransparentBg) ? Color.Transparent : bg);
+                g.Clear(Color.Transparent);
+                g.SmoothingMode = SmoothingMode.HighQuality;
 
                 using (SolidBrush fgBrush = new SolidBrush(fg))
                 using (SolidBrush bgBrush = new SolidBrush(bg))
                 using (SolidBrush accBrush = new SolidBrush(accentCol))
                 using (SolidBrush txtBrush = new SolidBrush(tabTextCol)) {
-                    if (lo.Style == "SIDE_CARD") {
-                        g.SmoothingMode = SmoothingMode.HighQuality;
-                        using (GraphicsPath leftP = CreatePartialRoundedRectPath(lo.LeftX, lo.LeftY, lo.LeftW, lo.LeftH, lo.OuterR, 0f, 0f, lo.OuterR))
-                        using (GraphicsPath innerP = CreatePartialRoundedRectPath(lo.InnerX, lo.InnerY, lo.InnerSize, lo.InnerSize, lo.InnerR, lo.InnerR, lo.InnerR, lo.InnerR)) {
-                            if (opt.TransparentBg) {
-                                using (Region rgn = new Region(leftP)) {
-                                    rgn.Exclude(innerP);
-                                    g.FillRegion(fgBrush, rgn);
-                                }
-                            } else {
-                                g.FillPath(fgBrush, leftP);
-                                g.FillPath(bgBrush, innerP);
-                                g.FillRectangle(bgBrush, lo.LeftW, 0f, lo.GapW, lo.LeftH);
-                            }
-                        }
-                        using (GraphicsPath tabP = CreatePartialRoundedRectPath(lo.TabX, lo.TabY, lo.TabW, lo.TabH, 0f, lo.OuterR, lo.OuterR, 0f))
-                            g.FillPath(accBrush, tabP);
-
-                        string l1 = (opt.LabelLine1 ?? "").Trim();
-                        string l2 = (opt.LabelLine2 ?? "").Trim();
-                        bool has1 = l1.Length > 0, has2 = l2.Length > 0;
-                        float tabMidX = lo.TabX + lo.TabW * 0.5f;
-                        float tabMidY = lo.TabY + lo.TabH * 0.5f;
-                        float maxSpan = lo.TabH - lo.OuterR * 1.45f;
-
-                        if (has1 && has2) {
-                            using (GraphicsPath p1 = BuildRotatedTextPath(l1, lblFont, FontStyle.Bold, tabMidX - lo.TabW * 0.175f, tabMidY, lo.TabW * 0.215f, maxSpan, -90f))
-                                g.FillPath(txtBrush, p1);
-                            using (GraphicsPath p2 = BuildRotatedTextPath(l2, lblFont, FontStyle.Regular, tabMidX + lo.TabW * 0.185f, tabMidY, lo.TabW * 0.165f, maxSpan, -90f))
-                                g.FillPath(txtBrush, p2);
-                        } else if (has1 || has2) {
-                            string single = has1 ? l1 : l2;
-                            using (GraphicsPath p1 = BuildRotatedTextPath(single, lblFont, FontStyle.Bold, tabMidX, tabMidY, lo.TabW * 0.25f, maxSpan, -90f))
-                                g.FillPath(txtBrush, p1);
+                    if (sh.CutoutOuter != null && sh.CutoutInner != null) {
+                        using (Region rgn = new Region(sh.CutoutOuter)) {
+                            rgn.Exclude(sh.CutoutInner);
+                            g.FillRegion(fgBrush, rgn);
                         }
                     }
-                    else if (lo.Style == "BOTTOM_CARD") {
-                        g.SmoothingMode = SmoothingMode.HighQuality;
-                        using (GraphicsPath topP = CreatePartialRoundedRectPath(lo.LeftX, lo.LeftY, lo.LeftW, lo.LeftH, lo.OuterR, lo.OuterR, 0f, 0f))
-                        using (GraphicsPath innerP = CreatePartialRoundedRectPath(lo.InnerX, lo.InnerY, lo.InnerSize, lo.InnerSize, lo.InnerR, lo.InnerR, lo.InnerR, lo.InnerR)) {
-                            if (opt.TransparentBg) {
-                                using (Region rgn = new Region(topP)) {
-                                    rgn.Exclude(innerP);
-                                    g.FillRegion(fgBrush, rgn);
-                                }
-                            } else {
-                                g.FillPath(fgBrush, topP);
-                                g.FillPath(bgBrush, innerP);
-                                g.FillRectangle(bgBrush, 0f, lo.LeftH, lo.LeftW, lo.GapW);
-                            }
-                        }
-                        using (GraphicsPath tabP = CreatePartialRoundedRectPath(lo.TabX, lo.TabY, lo.TabW, lo.TabH, 0f, 0f, lo.OuterR, lo.OuterR))
-                            g.FillPath(accBrush, tabP);
-
-                        string l1 = (opt.LabelLine1 ?? "").Trim();
-                        string l2 = (opt.LabelLine2 ?? "").Trim();
-                        bool has1 = l1.Length > 0, has2 = l2.Length > 0;
-                        float tabMidX = lo.TabX + lo.TabW * 0.5f;
-                        float tabMidY = lo.TabY + lo.TabH * 0.5f;
-                        float maxSpan = lo.TabW - lo.OuterR * 1.4f;
-
-                        if (has1 && has2) {
-                            using (GraphicsPath p1 = BuildRotatedTextPath(l1, lblFont, FontStyle.Bold, tabMidX, tabMidY - lo.TabH * 0.185f, lo.TabH * 0.27f, maxSpan, 0f))
-                                g.FillPath(txtBrush, p1);
-                            using (GraphicsPath p2 = BuildRotatedTextPath(l2, lblFont, FontStyle.Regular, tabMidX, tabMidY + lo.TabH * 0.205f, lo.TabH * 0.20f, maxSpan, 0f))
-                                g.FillPath(txtBrush, p2);
-                        } else if (has1 || has2) {
-                            string single = has1 ? l1 : l2;
-                            using (GraphicsPath p1 = BuildRotatedTextPath(single, lblFont, FontStyle.Bold, tabMidX, tabMidY, lo.TabH * 0.32f, maxSpan, 0f))
-                                g.FillPath(txtBrush, p1);
-                        }
+                    foreach (var p in sh.FgFills) g.FillPath(fgBrush, p);
+                    foreach (var p in sh.BgFills) g.FillPath(bgBrush, p);
+                    foreach (var p in sh.AccentFills) g.FillPath(accBrush, p);
+                    foreach (var p in sh.TabTextFills) g.FillPath(txtBrush, p);
+                    foreach (var p in sh.FgTextFills) g.FillPath(fgBrush, p);
+                    if (sh.FgStrokes.Count > 0) {
+                        using (Pen pen = new Pen(fg, sh.StrokeWidth) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                            foreach (var p in sh.FgStrokes) g.DrawPath(pen, p);
+                    }
+                    if (sh.AccentStrokes.Count > 0) {
+                        using (Pen pen = new Pen(accentCol, sh.StrokeWidth) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                            foreach (var p in sh.AccentStrokes) g.DrawPath(pen, p);
                     }
 
-                    // Draw QR modules
                     g.SmoothingMode = opt.RoundedDots ? SmoothingMode.HighQuality : SmoothingMode.None;
                     g.PixelOffsetMode = PixelOffsetMode.Half;
                     for (int y = 0; y < qr.Size; y++)
@@ -635,7 +751,6 @@ public static class NillyQrBarcodeEngineV4 {
                             }
                         }
 
-                    // Optional center logo badge
                     if (logoBmp != null) {
                         g.SmoothingMode = SmoothingMode.HighQuality;
                         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -646,12 +761,6 @@ public static class NillyQrBarcodeEngineV4 {
                         float ratio = Math.Min(avail / logoBmp.Width, avail / logoBmp.Height);
                         float dw = logoBmp.Width * ratio, dh = logoBmp.Height * ratio;
                         g.DrawImage(logoBmp, lo.LogoBoxX + (lo.LogoBoxSize - dw) * 0.5f, lo.LogoBoxY + (lo.LogoBoxSize - dh) * 0.5f, dw, dh);
-                    }
-
-                    if (!isCard && lo.CapH > 0) {
-                        g.SmoothingMode = SmoothingMode.HighQuality;
-                        using (GraphicsPath capGp = BuildRotatedTextPath(caption.Trim(), lblFont, FontStyle.Bold, lo.TotalW * 0.5f, lo.TotalW + lo.CapH * 0.48f, lo.CapH * 0.42f, lo.TotalW * 0.9f, 0f))
-                            g.FillPath(fgBrush, capGp);
                     }
                 }
             }
@@ -668,7 +777,6 @@ public static class NillyQrBarcodeEngineV4 {
     public static string RenderQrSvg(QrResult qr, string fgHex, string bgHex, QrRenderOptions opt, string caption) {
         if (opt == null) opt = new QrRenderOptions { Style = "CLASSIC" };
         QrCardLayout lo = ComputeQrLayout(qr, 500f, opt, caption);
-        bool isCard = (lo.Style == "SIDE_CARD" || lo.Style == "BOTTOM_CARD");
         string accHex = string.IsNullOrWhiteSpace(opt.AccentHex) ? fgHex : opt.AccentHex.Trim();
         Color accCol = ParseHexColorInternal(accHex, Color.Black);
         string tabTextHex = IsColorDark(accCol) ? "#FFFFFF" : "#000000";
@@ -677,126 +785,61 @@ public static class NillyQrBarcodeEngineV4 {
 
         StringBuilder sb = new StringBuilder(16384);
         try {
-            sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
-            sb.AppendLine("<!-- Print-Ready Vector QR Card | Outlined Vector Text (Zero Font Dependencies) -->");
-            sb.AppendLine("<!-- Generated by PC Manager & Tools | created by Nilly graphics (Sotiris Christos) | https://nillygraphics.com/ -->");
-            sb.AppendFormat(CultureInfo.InvariantCulture,
-                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {0:0.##} {1:0.##}\" width=\"{2:0.##}mm\" height=\"{3:0.##}mm\" data-style=\"{4}\">\n",
-                lo.TotalW, lo.TotalH, lo.PhysWmm, lo.PhysHmm, System.Security.SecurityElement.Escape(lo.Style));
-
-            if (lo.Style == "SIDE_CARD") {
-                using (GraphicsPath leftP = CreatePartialRoundedRectPath(lo.LeftX, lo.LeftY, lo.LeftW, lo.LeftH, lo.OuterR, 0f, 0f, lo.OuterR))
-                using (GraphicsPath innerP = CreatePartialRoundedRectPath(lo.InnerX, lo.InnerY, lo.InnerSize, lo.InnerSize, lo.InnerR, lo.InnerR, lo.InnerR, lo.InnerR)) {
-                    if (opt.TransparentBg) {
-                        sb.AppendFormat("  <path id=\"qr-frame\" fill=\"{0}\" fill-rule=\"evenodd\" d=\"{1} {2}\"/>\n", fgHex, GraphicsPathToSvgD(leftP), GraphicsPathToSvgD(innerP));
-                    } else {
-                        sb.AppendFormat("  <path id=\"qr-frame\" fill=\"{0}\" d=\"{1}\"/>\n", fgHex, GraphicsPathToSvgD(leftP));
-                        sb.AppendFormat(CultureInfo.InvariantCulture,
-                            "  <rect id=\"qr-inner-bg\" x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{2:0.##}\" rx=\"{3:0.##}\" ry=\"{3:0.##}\" fill=\"{4}\"/>\n",
-                            lo.InnerX, lo.InnerY, lo.InnerSize, lo.InnerR, bgHex);
-                        sb.AppendFormat(CultureInfo.InvariantCulture,
-                            "  <rect id=\"divider-gap\" x=\"{0:0.##}\" y=\"0\" width=\"{1:0.##}\" height=\"{2:0.##}\" fill=\"{3}\"/>\n",
-                            lo.LeftW, lo.GapW, lo.LeftH, bgHex);
-                    }
-                }
-                using (GraphicsPath tabP = CreatePartialRoundedRectPath(lo.TabX, lo.TabY, lo.TabW, lo.TabH, 0f, lo.OuterR, lo.OuterR, 0f))
-                    sb.AppendFormat("  <path id=\"label-tab\" fill=\"{0}\" d=\"{1}\"/>\n", accHex, GraphicsPathToSvgD(tabP));
-
-                string l1 = (opt.LabelLine1 ?? "").Trim();
-                string l2 = (opt.LabelLine2 ?? "").Trim();
-                bool has1 = l1.Length > 0, has2 = l2.Length > 0;
-                float tabMidX = lo.TabX + lo.TabW * 0.5f, tabMidY = lo.TabY + lo.TabH * 0.5f;
-                float maxSpan = lo.TabH - lo.OuterR * 1.45f;
-                sb.AppendFormat("  <g id=\"tab-text-outlined\" fill=\"{0}\">\n", tabTextHex);
-                if (has1 && has2) {
-                    using (GraphicsPath p1 = BuildRotatedTextPath(l1, lblFont, FontStyle.Bold, tabMidX - lo.TabW * 0.175f, tabMidY, lo.TabW * 0.215f, maxSpan, -90f))
-                        sb.AppendFormat("    <path d=\"{0}\"/>\n", GraphicsPathToSvgD(p1));
-                    using (GraphicsPath p2 = BuildRotatedTextPath(l2, lblFont, FontStyle.Regular, tabMidX + lo.TabW * 0.185f, tabMidY, lo.TabW * 0.165f, maxSpan, -90f))
-                        sb.AppendFormat("    <path d=\"{0}\"/>\n", GraphicsPathToSvgD(p2));
-                } else if (has1 || has2) {
-                    string single = has1 ? l1 : l2;
-                    using (GraphicsPath p1 = BuildRotatedTextPath(single, lblFont, FontStyle.Bold, tabMidX, tabMidY, lo.TabW * 0.25f, maxSpan, -90f))
-                        sb.AppendFormat("    <path d=\"{0}\"/>\n", GraphicsPathToSvgD(p1));
-                }
-                sb.AppendLine("  </g>");
-            }
-            else if (lo.Style == "BOTTOM_CARD") {
-                using (GraphicsPath topP = CreatePartialRoundedRectPath(lo.LeftX, lo.LeftY, lo.LeftW, lo.LeftH, lo.OuterR, lo.OuterR, 0f, 0f))
-                using (GraphicsPath innerP = CreatePartialRoundedRectPath(lo.InnerX, lo.InnerY, lo.InnerSize, lo.InnerSize, lo.InnerR, lo.InnerR, lo.InnerR, lo.InnerR)) {
-                    if (opt.TransparentBg) {
-                        sb.AppendFormat("  <path id=\"qr-frame\" fill=\"{0}\" fill-rule=\"evenodd\" d=\"{1} {2}\"/>\n", fgHex, GraphicsPathToSvgD(topP), GraphicsPathToSvgD(innerP));
-                    } else {
-                        sb.AppendFormat("  <path id=\"qr-frame\" fill=\"{0}\" d=\"{1}\"/>\n", fgHex, GraphicsPathToSvgD(topP));
-                        sb.AppendFormat(CultureInfo.InvariantCulture,
-                            "  <rect id=\"qr-inner-bg\" x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{2:0.##}\" rx=\"{3:0.##}\" ry=\"{3:0.##}\" fill=\"{4}\"/>\n",
-                            lo.InnerX, lo.InnerY, lo.InnerSize, lo.InnerR, bgHex);
-                        sb.AppendFormat(CultureInfo.InvariantCulture,
-                            "  <rect id=\"divider-gap\" x=\"0\" y=\"{0:0.##}\" width=\"{1:0.##}\" height=\"{2:0.##}\" fill=\"{3}\"/>\n",
-                            lo.LeftH, lo.LeftW, lo.GapW, bgHex);
-                    }
-                }
-                using (GraphicsPath tabP = CreatePartialRoundedRectPath(lo.TabX, lo.TabY, lo.TabW, lo.TabH, 0f, 0f, lo.OuterR, lo.OuterR))
-                    sb.AppendFormat("  <path id=\"label-tab\" fill=\"{0}\" d=\"{1}\"/>\n", accHex, GraphicsPathToSvgD(tabP));
-
-                string l1 = (opt.LabelLine1 ?? "").Trim();
-                string l2 = (opt.LabelLine2 ?? "").Trim();
-                bool has1 = l1.Length > 0, has2 = l2.Length > 0;
-                float tabMidX = lo.TabX + lo.TabW * 0.5f, tabMidY = lo.TabY + lo.TabH * 0.5f;
-                float maxSpan = lo.TabW - lo.OuterR * 1.4f;
-                sb.AppendFormat("  <g id=\"tab-text-outlined\" fill=\"{0}\">\n", tabTextHex);
-                if (has1 && has2) {
-                    using (GraphicsPath p1 = BuildRotatedTextPath(l1, lblFont, FontStyle.Bold, tabMidX, tabMidY - lo.TabH * 0.185f, lo.TabH * 0.27f, maxSpan, 0f))
-                        sb.AppendFormat("    <path d=\"{0}\"/>\n", GraphicsPathToSvgD(p1));
-                    using (GraphicsPath p2 = BuildRotatedTextPath(l2, lblFont, FontStyle.Regular, tabMidX, tabMidY + lo.TabH * 0.205f, lo.TabH * 0.20f, maxSpan, 0f))
-                        sb.AppendFormat("    <path d=\"{0}\"/>\n", GraphicsPathToSvgD(p2));
-                } else if (has1 || has2) {
-                    string single = has1 ? l1 : l2;
-                    using (GraphicsPath p1 = BuildRotatedTextPath(single, lblFont, FontStyle.Bold, tabMidX, tabMidY, lo.TabH * 0.32f, maxSpan, 0f))
-                        sb.AppendFormat("    <path d=\"{0}\"/>\n", GraphicsPathToSvgD(p1));
-                }
-                sb.AppendLine("  </g>");
-            }
-            else if (!opt.TransparentBg) {
-                sb.AppendFormat("  <rect width=\"100%\" height=\"100%\" fill=\"{0}\"/>\n", bgHex);
-            }
-
-            sb.AppendFormat("  <g id=\"qr-modules\" fill=\"{0}\" shape-rendering=\"{1}\">\n", fgHex, opt.RoundedDots ? "geometricPrecision" : "crispEdges");
-            for (int y = 0; y < qr.Size; y++)
-                for (int x = 0; x < qr.Size; x++) {
-                    if (!qr.Modules[y, x]) continue;
-                    float rx = lo.QrDrawX + x * lo.ModPx, ry = lo.QrDrawY + y * lo.ModPx;
-                    if (opt.RoundedDots && !IsInFinderZone(x, y, qr.Size))
-                        sb.AppendFormat(CultureInfo.InvariantCulture, "    <circle cx=\"{0:0.##}\" cy=\"{1:0.##}\" r=\"{2:0.##}\"/>\n", rx + lo.ModPx * 0.5f, ry + lo.ModPx * 0.5f, lo.ModPx * 0.43f);
-                    else
-                        sb.AppendFormat(CultureInfo.InvariantCulture, "    <rect x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{2:0.##}\"/>\n", rx, ry, lo.ModPx + 0.08f);
-                }
-            sb.AppendLine("  </g>");
-
-            if (logoBmp != null) {
+            using (QrChromeShapes sh = BuildQrChromeShapes(lo, opt, lblFont, caption)) {
+                sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+                sb.AppendLine("<!-- Print-Ready Vector QR Card | Outlined Vector Text (Zero Font Dependencies) -->");
+                sb.AppendLine("<!-- Generated by PC Manager & Tools | created by Nilly graphics (Sotiris Christos) | https://nillygraphics.com/ -->");
                 sb.AppendFormat(CultureInfo.InvariantCulture,
-                    "  <rect id=\"logo-badge\" x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{2:0.##}\" rx=\"{3:0.##}\" ry=\"{3:0.##}\" fill=\"{4}\"/>\n",
-                    lo.LogoBoxX, lo.LogoBoxY, lo.LogoBoxSize, lo.LogoBoxR, bgHex);
-                using (MemoryStream ms = new MemoryStream()) {
-                    logoBmp.Save(ms, ImageFormat.Png);
-                    string b64 = Convert.ToBase64String(ms.ToArray());
-                    float pad = lo.LogoBoxSize * 0.13f;
-                    float avail = lo.LogoBoxSize - pad * 2f;
-                    float ratio = Math.Min(avail / logoBmp.Width, avail / logoBmp.Height);
-                    float dw = logoBmp.Width * ratio, dh = logoBmp.Height * ratio;
-                    sb.AppendFormat(CultureInfo.InvariantCulture,
-                        "  <image id=\"center-logo\" x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{3:0.##}\" href=\"data:image/png;base64,{4}\"/>\n",
-                        lo.LogoBoxX + (lo.LogoBoxSize - dw) * 0.5f, lo.LogoBoxY + (lo.LogoBoxSize - dh) * 0.5f, dw, dh, b64);
-                }
-            }
+                    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {0:0.##} {1:0.##}\" width=\"{2:0.##}mm\" height=\"{3:0.##}mm\" data-style=\"{4}\">\n",
+                    lo.TotalW, lo.TotalH, lo.PhysWmm, lo.PhysHmm, System.Security.SecurityElement.Escape(lo.Style));
 
-            if (!isCard && lo.CapH > 0) {
-                using (GraphicsPath capGp = BuildRotatedTextPath(caption.Trim(), lblFont, FontStyle.Bold, lo.TotalW * 0.5f, lo.TotalW + lo.CapH * 0.48f, lo.CapH * 0.42f, lo.TotalW * 0.9f, 0f)) {
-                    string dAttr = GraphicsPathToSvgD(capGp);
-                    if (!string.IsNullOrEmpty(dAttr))
-                        sb.AppendFormat("  <path id=\"caption-outlined\" fill=\"{0}\" d=\"{1}\"/>\n", fgHex, dAttr);
+                if (sh.CutoutOuter != null && sh.CutoutInner != null)
+                    sb.AppendFormat("  <path id=\"qr-frame-cutout\" fill=\"{0}\" fill-rule=\"evenodd\" d=\"{1} {2}\"/>\n", fgHex, GraphicsPathToSvgD(sh.CutoutOuter), GraphicsPathToSvgD(sh.CutoutInner));
+                foreach (var p in sh.FgFills)
+                    sb.AppendFormat("  <path fill=\"{0}\" d=\"{1}\"/>\n", fgHex, GraphicsPathToSvgD(p));
+                foreach (var p in sh.BgFills)
+                    sb.AppendFormat("  <path fill=\"{0}\" d=\"{1}\"/>\n", bgHex, GraphicsPathToSvgD(p));
+                foreach (var p in sh.AccentFills)
+                    sb.AppendFormat("  <path fill=\"{0}\" d=\"{1}\"/>\n", accHex, GraphicsPathToSvgD(p));
+                foreach (var p in sh.TabTextFills)
+                    sb.AppendFormat("  <path fill=\"{0}\" d=\"{1}\"/>\n", tabTextHex, GraphicsPathToSvgD(p));
+                foreach (var p in sh.FgTextFills)
+                    sb.AppendFormat("  <path fill=\"{0}\" d=\"{1}\"/>\n", fgHex, GraphicsPathToSvgD(p));
+                foreach (var p in sh.FgStrokes)
+                    sb.AppendFormat(CultureInfo.InvariantCulture, "  <path fill=\"none\" stroke=\"{0}\" stroke-width=\"{1:0.##}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"{2}\"/>\n", fgHex, sh.StrokeWidth, GraphicsPathToSvgD(p));
+                foreach (var p in sh.AccentStrokes)
+                    sb.AppendFormat(CultureInfo.InvariantCulture, "  <path fill=\"none\" stroke=\"{0}\" stroke-width=\"{1:0.##}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"{2}\"/>\n", accHex, sh.StrokeWidth, GraphicsPathToSvgD(p));
+
+                sb.AppendFormat("  <g id=\"qr-modules\" fill=\"{0}\" shape-rendering=\"{1}\">\n", fgHex, opt.RoundedDots ? "geometricPrecision" : "crispEdges");
+                for (int y = 0; y < qr.Size; y++)
+                    for (int x = 0; x < qr.Size; x++) {
+                        if (!qr.Modules[y, x]) continue;
+                        float rx = lo.QrDrawX + x * lo.ModPx, ry = lo.QrDrawY + y * lo.ModPx;
+                        if (opt.RoundedDots && !IsInFinderZone(x, y, qr.Size))
+                            sb.AppendFormat(CultureInfo.InvariantCulture, "    <circle cx=\"{0:0.##}\" cy=\"{1:0.##}\" r=\"{2:0.##}\"/>\n", rx + lo.ModPx * 0.5f, ry + lo.ModPx * 0.5f, lo.ModPx * 0.43f);
+                        else
+                            sb.AppendFormat(CultureInfo.InvariantCulture, "    <rect x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{2:0.##}\"/>\n", rx, ry, lo.ModPx + 0.08f);
+                    }
+                sb.AppendLine("  </g>");
+
+                if (logoBmp != null) {
+                    sb.AppendFormat(CultureInfo.InvariantCulture,
+                        "  <rect id=\"logo-badge\" x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{2:0.##}\" rx=\"{3:0.##}\" ry=\"{3:0.##}\" fill=\"{4}\"/>\n",
+                        lo.LogoBoxX, lo.LogoBoxY, lo.LogoBoxSize, lo.LogoBoxR, bgHex);
+                    using (MemoryStream ms = new MemoryStream()) {
+                        logoBmp.Save(ms, ImageFormat.Png);
+                        string b64 = Convert.ToBase64String(ms.ToArray());
+                        float pad = lo.LogoBoxSize * 0.13f;
+                        float avail = lo.LogoBoxSize - pad * 2f;
+                        float ratio = Math.Min(avail / logoBmp.Width, avail / logoBmp.Height);
+                        float dw = logoBmp.Width * ratio, dh = logoBmp.Height * ratio;
+                        sb.AppendFormat(CultureInfo.InvariantCulture,
+                            "  <image id=\"center-logo\" x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{3:0.##}\" href=\"data:image/png;base64,{4}\"/>\n",
+                            lo.LogoBoxX + (lo.LogoBoxSize - dw) * 0.5f, lo.LogoBoxY + (lo.LogoBoxSize - dh) * 0.5f, dw, dh, b64);
+                    }
                 }
+                sb.AppendLine("</svg>");
             }
-            sb.AppendLine("</svg>");
         } finally {
             if (logoBmp != null) logoBmp.Dispose();
         }
@@ -2002,7 +2045,6 @@ public static class NillyQrBarcodeEngineV4 {
         const double mmToPt = 72.0 / 25.4;
         if (opt == null) opt = new QrRenderOptions { Style = "CLASSIC" };
         QrCardLayout lo = ComputeQrLayout(qr, 500f, opt, caption);
-        bool isCard = (lo.Style == "SIDE_CARD" || lo.Style == "BOTTOM_CARD");
         double wPt = lo.PhysWmm * mmToPt;
         double hPt = lo.PhysHmm * mmToPt;
         double s = wPt / lo.TotalW;
@@ -2017,111 +2059,63 @@ public static class NillyQrBarcodeEngineV4 {
 
         StringBuilder ps = new StringBuilder(32768);
         try {
-            ps.Append("q\n");
-            if (lo.Style == "SIDE_CARD") {
-                using (GraphicsPath leftP = CreatePartialRoundedRectPath(lo.LeftX, lo.LeftY, lo.LeftW, lo.LeftH, lo.OuterR, 0f, 0f, lo.OuterR))
-                using (GraphicsPath innerP = CreatePartialRoundedRectPath(lo.InnerX, lo.InnerY, lo.InnerSize, lo.InnerSize, lo.InnerR, lo.InnerR, lo.InnerR, lo.InnerR)) {
-                    if (opt.TransparentBg) {
-                        ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}{2}f*\n", fgCmyk, GraphicsPathToPdfOps(leftP, s, hPt), GraphicsPathToPdfOps(innerP, s, hPt));
-                    } else {
-                        ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", fgCmyk, GraphicsPathToPdfOps(leftP, s, hPt));
-                        ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", bgCmyk, GraphicsPathToPdfOps(innerP, s, hPt));
-                        ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1:0.###} 0 {2:0.###} {3:0.###} re f\n", bgCmyk, lo.LeftW * s, lo.GapW * s, hPt);
+            using (QrChromeShapes sh = BuildQrChromeShapes(lo, opt, lblFont, caption)) {
+                ps.Append("q\n");
+                if (sh.CutoutOuter != null && sh.CutoutInner != null)
+                    ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}{2}f*\n", fgCmyk, GraphicsPathToPdfOps(sh.CutoutOuter, s, hPt), GraphicsPathToPdfOps(sh.CutoutInner, s, hPt));
+                foreach (var p in sh.FgFills)
+                    ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", fgCmyk, GraphicsPathToPdfOps(p, s, hPt));
+                foreach (var p in sh.BgFills)
+                    ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", bgCmyk, GraphicsPathToPdfOps(p, s, hPt));
+                foreach (var p in sh.AccentFills)
+                    ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", accCmyk, GraphicsPathToPdfOps(p, s, hPt));
+                foreach (var p in sh.TabTextFills)
+                    ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", txtCmyk, GraphicsPathToPdfOps(p, s, hPt));
+                foreach (var p in sh.FgTextFills)
+                    ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", fgCmyk, GraphicsPathToPdfOps(p, s, hPt));
+                if (sh.FgStrokes.Count > 0) {
+                    ps.AppendFormat(CultureInfo.InvariantCulture, "{0} K\n{1:0.###} w 1 J 1 j\n", fgCmyk, sh.StrokeWidth * s);
+                    foreach (var p in sh.FgStrokes) ps.Append(GraphicsPathToPdfOps(p, s, hPt)).Append("S\n");
+                }
+                if (sh.AccentStrokes.Count > 0) {
+                    ps.AppendFormat(CultureInfo.InvariantCulture, "{0} K\n{1:0.###} w 1 J 1 j\n", accCmyk, sh.StrokeWidth * s);
+                    foreach (var p in sh.AccentStrokes) ps.Append(GraphicsPathToPdfOps(p, s, hPt)).Append("S\n");
+                }
+
+                ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n", fgCmyk);
+                double mp = lo.ModPx * s;
+                for (int y = 0; y < qr.Size; y++)
+                    for (int x = 0; x < qr.Size; x++) {
+                        if (!qr.Modules[y, x]) continue;
+                        double rx = (lo.QrDrawX + x * lo.ModPx) * s;
+                        double ry = hPt - ((lo.QrDrawY + (y + 1) * lo.ModPx) * s);
+                        if (opt.RoundedDots && !IsInFinderZone(x, y, qr.Size)) {
+                            double rad = mp * 0.43;
+                            double cx = rx + mp * 0.5, cy = ry + mp * 0.5;
+                            double k = rad * 0.55228475;
+                            ps.AppendFormat(CultureInfo.InvariantCulture,
+                                "{0:0.###} {1:0.###} m {2:0.###} {1:0.###} {3:0.###} {4:0.###} {3:0.###} {5:0.###} c {3:0.###} {6:0.###} {2:0.###} {7:0.###} {0:0.###} {7:0.###} c {8:0.###} {7:0.###} {9:0.###} {6:0.###} {9:0.###} {5:0.###} c {9:0.###} {4:0.###} {8:0.###} {1:0.###} {0:0.###} {1:0.###} c f\n",
+                                cx, cy + rad, cx + k, cx + rad, cy + k, cy, cy - k, cy - rad, cx - k, cx - rad);
+                        } else {
+                            ps.AppendFormat(CultureInfo.InvariantCulture, "{0:0.###} {1:0.###} {2:0.###} {2:0.###} re f\n", rx, ry, mp + 0.04);
+                        }
                     }
-                }
-                using (GraphicsPath tabP = CreatePartialRoundedRectPath(lo.TabX, lo.TabY, lo.TabW, lo.TabH, 0f, lo.OuterR, lo.OuterR, 0f))
-                    ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", accCmyk, GraphicsPathToPdfOps(tabP, s, hPt));
 
-                string l1 = (opt.LabelLine1 ?? "").Trim(), l2 = (opt.LabelLine2 ?? "").Trim();
-                bool has1 = l1.Length > 0, has2 = l2.Length > 0;
-                float tabMidX = lo.TabX + lo.TabW * 0.5f, tabMidY = lo.TabY + lo.TabH * 0.5f;
-                float maxSpan = lo.TabH - lo.OuterR * 1.45f;
-                ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n", txtCmyk);
-                if (has1 && has2) {
-                    using (GraphicsPath p1 = BuildRotatedTextPath(l1, lblFont, FontStyle.Bold, tabMidX - lo.TabW * 0.175f, tabMidY, lo.TabW * 0.215f, maxSpan, -90f))
-                        ps.Append(GraphicsPathToPdfOps(p1, s, hPt)).Append("f\n");
-                    using (GraphicsPath p2 = BuildRotatedTextPath(l2, lblFont, FontStyle.Regular, tabMidX + lo.TabW * 0.185f, tabMidY, lo.TabW * 0.165f, maxSpan, -90f))
-                        ps.Append(GraphicsPathToPdfOps(p2, s, hPt)).Append("f\n");
-                } else if (has1 || has2) {
-                    using (GraphicsPath p1 = BuildRotatedTextPath(has1 ? l1 : l2, lblFont, FontStyle.Bold, tabMidX, tabMidY, lo.TabW * 0.25f, maxSpan, -90f))
-                        ps.Append(GraphicsPathToPdfOps(p1, s, hPt)).Append("f\n");
+                if (logoBmp != null) {
+                    using (GraphicsPath lp = CreatePartialRoundedRectPath(lo.LogoBoxX, lo.LogoBoxY, lo.LogoBoxSize, lo.LogoBoxSize, lo.LogoBoxR, lo.LogoBoxR, lo.LogoBoxR, lo.LogoBoxR))
+                        ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", bgCmyk, GraphicsPathToPdfOps(lp, s, hPt));
+                    float pad = lo.LogoBoxSize * 0.13f;
+                    float avail = lo.LogoBoxSize - pad * 2f;
+                    float ratio = Math.Min(avail / logoBmp.Width, avail / logoBmp.Height);
+                    double dw = logoBmp.Width * ratio * s, dh = logoBmp.Height * ratio * s;
+                    double lx = (lo.LogoBoxX + (lo.LogoBoxSize - logoBmp.Width * ratio) * 0.5f) * s;
+                    double ly = hPt - ((lo.LogoBoxY + (lo.LogoBoxSize - logoBmp.Height * ratio) * 0.5f) * s + dh);
+                    ps.AppendFormat(CultureInfo.InvariantCulture, "q\n{0:0.###} 0 0 {1:0.###} {2:0.###} {3:0.###} cm\n/Im1 Do\nQ\n", dw, dh, lx, ly);
                 }
+
+                ps.Append("Q\n");
+                return BuildSinglePagePdf(lo.PhysWmm, lo.PhysHmm, ps.ToString(), logoBmp, bgCol);
             }
-            else if (lo.Style == "BOTTOM_CARD") {
-                using (GraphicsPath topP = CreatePartialRoundedRectPath(lo.LeftX, lo.LeftY, lo.LeftW, lo.LeftH, lo.OuterR, lo.OuterR, 0f, 0f))
-                using (GraphicsPath innerP = CreatePartialRoundedRectPath(lo.InnerX, lo.InnerY, lo.InnerSize, lo.InnerSize, lo.InnerR, lo.InnerR, lo.InnerR, lo.InnerR)) {
-                    if (opt.TransparentBg) {
-                        ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}{2}f*\n", fgCmyk, GraphicsPathToPdfOps(topP, s, hPt), GraphicsPathToPdfOps(innerP, s, hPt));
-                    } else {
-                        ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", fgCmyk, GraphicsPathToPdfOps(topP, s, hPt));
-                        ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", bgCmyk, GraphicsPathToPdfOps(innerP, s, hPt));
-                        double gapY = hPt - (lo.LeftH + lo.GapW) * s;
-                        ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n0 {1:0.###} {2:0.###} {3:0.###} re f\n", bgCmyk, gapY, wPt, lo.GapW * s);
-                    }
-                }
-                using (GraphicsPath tabP = CreatePartialRoundedRectPath(lo.TabX, lo.TabY, lo.TabW, lo.TabH, 0f, 0f, lo.OuterR, lo.OuterR))
-                    ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", accCmyk, GraphicsPathToPdfOps(tabP, s, hPt));
-
-                string l1 = (opt.LabelLine1 ?? "").Trim(), l2 = (opt.LabelLine2 ?? "").Trim();
-                bool has1 = l1.Length > 0, has2 = l2.Length > 0;
-                float tabMidX = lo.TabX + lo.TabW * 0.5f, tabMidY = lo.TabY + lo.TabH * 0.5f;
-                float maxSpan = lo.TabW - lo.OuterR * 1.4f;
-                ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n", txtCmyk);
-                if (has1 && has2) {
-                    using (GraphicsPath p1 = BuildRotatedTextPath(l1, lblFont, FontStyle.Bold, tabMidX, tabMidY - lo.TabH * 0.185f, lo.TabH * 0.27f, maxSpan, 0f))
-                        ps.Append(GraphicsPathToPdfOps(p1, s, hPt)).Append("f\n");
-                    using (GraphicsPath p2 = BuildRotatedTextPath(l2, lblFont, FontStyle.Regular, tabMidX, tabMidY + lo.TabH * 0.205f, lo.TabH * 0.20f, maxSpan, 0f))
-                        ps.Append(GraphicsPathToPdfOps(p2, s, hPt)).Append("f\n");
-                } else if (has1 || has2) {
-                    using (GraphicsPath p1 = BuildRotatedTextPath(has1 ? l1 : l2, lblFont, FontStyle.Bold, tabMidX, tabMidY, lo.TabH * 0.32f, maxSpan, 0f))
-                        ps.Append(GraphicsPathToPdfOps(p1, s, hPt)).Append("f\n");
-                }
-            }
-            else if (!opt.TransparentBg) {
-                ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n0 0 {1:0.###} {2:0.###} re f\n", bgCmyk, wPt, hPt);
-            }
-
-            // QR Modules (Pure CMYK vector rects or circles)
-            ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n", fgCmyk);
-            double mp = lo.ModPx * s;
-            for (int y = 0; y < qr.Size; y++)
-                for (int x = 0; x < qr.Size; x++) {
-                    if (!qr.Modules[y, x]) continue;
-                    double rx = (lo.QrDrawX + x * lo.ModPx) * s;
-                    double ry = hPt - ((lo.QrDrawY + (y + 1) * lo.ModPx) * s);
-                    if (opt.RoundedDots && !IsInFinderZone(x, y, qr.Size)) {
-                        double rad = mp * 0.43;
-                        double cx = rx + mp * 0.5, cy = ry + mp * 0.5;
-                        double k = rad * 0.55228475;
-                        ps.AppendFormat(CultureInfo.InvariantCulture,
-                            "{0:0.###} {1:0.###} m {2:0.###} {1:0.###} {3:0.###} {4:0.###} {3:0.###} {5:0.###} c {3:0.###} {6:0.###} {2:0.###} {7:0.###} {0:0.###} {7:0.###} c {8:0.###} {7:0.###} {9:0.###} {6:0.###} {9:0.###} {5:0.###} c {9:0.###} {4:0.###} {8:0.###} {1:0.###} {0:0.###} {1:0.###} c f\n",
-                            cx, cy + rad, cx + k, cx + rad, cy + k, cy, cy - k, cy - rad, cx - k, cx - rad);
-                    } else {
-                        ps.AppendFormat(CultureInfo.InvariantCulture, "{0:0.###} {1:0.###} {2:0.###} {2:0.###} re f\n", rx, ry, mp + 0.04);
-                    }
-                }
-
-            if (logoBmp != null) {
-                using (GraphicsPath lp = CreatePartialRoundedRectPath(lo.LogoBoxX, lo.LogoBoxY, lo.LogoBoxSize, lo.LogoBoxSize, lo.LogoBoxR, lo.LogoBoxR, lo.LogoBoxR, lo.LogoBoxR))
-                    ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", bgCmyk, GraphicsPathToPdfOps(lp, s, hPt));
-                float pad = lo.LogoBoxSize * 0.13f;
-                float avail = lo.LogoBoxSize - pad * 2f;
-                float ratio = Math.Min(avail / logoBmp.Width, avail / logoBmp.Height);
-                double dw = logoBmp.Width * ratio * s, dh = logoBmp.Height * ratio * s;
-                double lx = (lo.LogoBoxX + (lo.LogoBoxSize - logoBmp.Width * ratio) * 0.5f) * s;
-                double ly = hPt - ((lo.LogoBoxY + (lo.LogoBoxSize - logoBmp.Height * ratio) * 0.5f) * s + dh);
-                ps.AppendFormat(CultureInfo.InvariantCulture, "q\n{0:0.###} 0 0 {1:0.###} {2:0.###} {3:0.###} cm\n/Im1 Do\nQ\n", dw, dh, lx, ly);
-            }
-
-            if (!isCard && lo.CapH > 0) {
-                using (GraphicsPath capGp = BuildRotatedTextPath(caption.Trim(), lblFont, FontStyle.Bold, lo.TotalW * 0.5f, lo.TotalW + lo.CapH * 0.48f, lo.CapH * 0.42f, lo.TotalW * 0.9f, 0f)) {
-                    string ops = GraphicsPathToPdfOps(capGp, s, hPt);
-                    if (ops.Length > 0) ps.AppendFormat(CultureInfo.InvariantCulture, "{0} k\n{1}f\n", fgCmyk, ops);
-                }
-            }
-
-            ps.Append("Q\n");
-            return BuildSinglePagePdf(lo.PhysWmm, lo.PhysHmm, ps.ToString(), logoBmp, bgCol);
         } finally {
             if (logoBmp != null) logoBmp.Dispose();
         }
@@ -2191,7 +2185,7 @@ function Set-SwatchColor {
 
 function Get-CurrentBarcodeOptions {
     $ui = $script:QRState.Ui
-    $opt = New-Object NillyQrBarcodeEngineV4+BarcodeRenderOptions
+    $opt = New-Object NillyQrBarcodeEngineV5+BarcodeRenderOptions
     if ($ui.CmbBCStyle -and $ui.CmbBCStyle.SelectedItem) {
         $opt.Style = [string]$ui.CmbBCStyle.SelectedItem.Tag
     }
@@ -2215,7 +2209,7 @@ function Get-CurrentBarcodeOptions {
 
 function Get-CurrentQrOptions {
     $ui = $script:QRState.Ui
-    $opt = New-Object NillyQrBarcodeEngineV4+QrRenderOptions
+    $opt = New-Object NillyQrBarcodeEngineV5+QrRenderOptions
     if ($ui.CmbQRStyle -and $ui.CmbQRStyle.SelectedItem) {
         $opt.Style = [string]$ui.CmbQRStyle.SelectedItem.Tag
     }
@@ -2258,10 +2252,13 @@ function Update-QrStyleControls {
     $ui = $script:QRState.Ui
     if (-not $ui.CmbQRStyle -or -not $ui.CmbQRStyle.SelectedItem) { return }
     $st = [string]$ui.CmbQRStyle.SelectedItem.Tag
-    $isCard = ($st -eq "SIDE_CARD" -or $st -eq "BOTTOM_CARD")
-    if ($ui.PanelQRCardLabels) { $ui.PanelQRCardLabels.Visibility = if ($isCard) { 'Visible' } else { 'Collapsed' } }
-    if ($ui.PanelQRAccent)     { $ui.PanelQRAccent.Visibility     = if ($isCard) { 'Visible' } else { 'Collapsed' } }
-    if ($ui.PanelQRCaptionRow) { $ui.PanelQRCaptionRow.Visibility = if ($isCard) { 'Collapsed' } else { 'Visible' } }
+    $hasTextTab = $st -in @("BOTTOM_CARD","TOP_CARD","SIDE_RIGHT_STRAIGHT","SIDE_LEFT_STRAIGHT","SIDE_CARD","OUTLINE_BADGE","CORNERS_FRAME")
+    $hasAccent  = $st -in @("BOTTOM_CARD","TOP_CARD","SIDE_RIGHT_STRAIGHT","SIDE_LEFT_STRAIGHT","SIDE_CARD","OUTLINE_BADGE","CORNERS_FRAME")
+    $isPlain    = ($st -eq "CLASSIC")
+    if ($ui.PanelQRCardLabels) { $ui.PanelQRCardLabels.Visibility = if ($hasTextTab) { 'Visible' } else { 'Collapsed' } }
+    if ($ui.PanelQRAccent)     { $ui.PanelQRAccent.Visibility     = if ($hasAccent)  { 'Visible' } else { 'Collapsed' } }
+    if ($ui.PanelQRCaptionRow) { $ui.PanelQRCaptionRow.Visibility = if ($isPlain)    { 'Visible' } else { 'Collapsed' } }
+    if ($ui.PanelQRPresets)    { $ui.PanelQRPresets.Visibility    = if ($isPlain)    { 'Collapsed' } else { 'Visible' } }
 }
 
 function Convert-BitmapToWpfImage {
@@ -2326,7 +2323,7 @@ function Invoke-IncrementBarcode {
             $baseStr = $digits.Substring(0, $baseLen)
             $nextVal = ([int64]$baseStr) + 1
             $nextBase = $nextVal.ToString().PadLeft($baseLen, '0')
-            $bc = [NillyQrBarcodeEngineV4]::EncodeBarcode($nextBase, $bfmt)
+            $bc = [NillyQrBarcodeEngineV5]::EncodeBarcode($nextBase, $bfmt)
             $ui.TxtQRMain.Text = $bc.NormalizedText
             Invoke-NillyGenerateCode
         } else {
@@ -2446,14 +2443,14 @@ function Invoke-NillyGenerateCode {
             if ([string]::IsNullOrWhiteSpace($payload)) { $ui.TxtQRStatus.Text = "Γράψε πρώτα URL ή δεδομένα."; return }
             $ecc = [int]$ui.CmbQREcc.SelectedItem.Tag
             if ($script:QRState.LastLogoPath -and $ecc -lt 2) { $ecc = 2 } # Auto-protect scan reliability when logo is active
-            $qr = [NillyQrBarcodeEngineV4]::EncodeQr($payload, $ecc)
+            $qr = [NillyQrBarcodeEngineV5]::EncodeQr($payload, $ecc)
             $qOpt = Get-CurrentQrOptions
-            $bmp = [NillyQrBarcodeEngineV4]::RenderQrBitmap($qr, 560, $fgCol, $bgCol, $qOpt, $caption)
+            $bmp = [NillyQrBarcodeEngineV5]::RenderQrBitmap($qr, 560, $fgCol, $bgCol, $qOpt, $caption)
             $ui.ImgQRPreview.Source = Convert-BitmapToWpfImage $bmp
             $bmp.Dispose()
 
             $script:QRState.LastQr = $qr; $script:QRState.LastBc = $null; $script:QRState.LastBcOpt = $null; $script:QRState.LastQrOpt = $qOpt; $script:QRState.LastPayload = $payload
-            $dimsMm = [NillyQrBarcodeEngineV4]::GetQrPhysicalDimsText($qr, $qOpt, $caption)
+            $dimsMm = [NillyQrBarcodeEngineV5]::GetQrPhysicalDimsText($qr, $qOpt, $caption)
             $eccLbl = @('L','M','Q','H')[$ecc]
             $trLbl = if ($qOpt.TransparentBg) { " · Χωρίς φόντο" } else { "" }
             $ui.TxtQRMeta.Text = "QR v$($qr.Version) · ECC $eccLbl · $dimsMm$trLbl"
@@ -2461,14 +2458,14 @@ function Invoke-NillyGenerateCode {
         } else {
             $bfmt = $ui.CmbBCFormat.SelectedItem.Tag
             $raw  = $ui.TxtQRMain.Text.Trim()
-            $bc   = [NillyQrBarcodeEngineV4]::EncodeBarcode($raw, $bfmt)
+            $bc   = [NillyQrBarcodeEngineV5]::EncodeBarcode($raw, $bfmt)
             $opt  = Get-CurrentBarcodeOptions
-            $bmp  = [NillyQrBarcodeEngineV4]::RenderBarcodeBitmap($bc, 6, $fgCol, $bgCol, $caption, $opt)
+            $bmp  = [NillyQrBarcodeEngineV5]::RenderBarcodeBitmap($bc, 6, $fgCol, $bgCol, $caption, $opt)
             $ui.ImgQRPreview.Source = Convert-BitmapToWpfImage $bmp
             $bmp.Dispose()
 
             $script:QRState.LastBc = $bc; $script:QRState.LastQr = $null; $script:QRState.LastBcOpt = $opt; $script:QRState.LastQrOpt = $null; $script:QRState.LastPayload = $bc.NormalizedText
-            $dimsMm = [NillyQrBarcodeEngineV4]::GetPhysicalDimsText($bc, $opt, $caption)
+            $dimsMm = [NillyQrBarcodeEngineV5]::GetPhysicalDimsText($bc, $opt, $caption)
             $bwrLbl = if ($opt.BwrMm -gt 0) { " · BWR $($opt.BwrMm)" } else { "" }
             $trLbl = if ($opt.TransparentBg) { " · Χωρίς φόντο" } else { "" }
             $ui.TxtQRMeta.Text = "$($bc.Format) · $($bc.NormalizedText) · $dimsMm$bwrLbl$trLbl"
@@ -2572,37 +2569,37 @@ function Show-NillyBatchExportDialog {
                 if ($mode -eq "QR") {
                     $ecc = [int]$ui.CmbQREcc.SelectedItem.Tag
                     $qOpt = Get-CurrentQrOptions
-                    $qr = [NillyQrBarcodeEngineV4]::EncodeQr($codePart, $ecc)
+                    $qr = [NillyQrBarcodeEngineV5]::EncodeQr($codePart, $ecc)
                     $basePath = Join-Path $outDir $safeBase
                     if ($chkSvg.IsChecked) {
-                        $svg = [NillyQrBarcodeEngineV4]::RenderQrSvg($qr, $fgHex, $bgHex, $qOpt, $cap)
+                        $svg = [NillyQrBarcodeEngineV5]::RenderQrSvg($qr, $fgHex, $bgHex, $qOpt, $cap)
                         [System.IO.File]::WriteAllText("$basePath.svg", $svg, [System.Text.UTF8Encoding]::new($false))
                     }
                     if ($chkPdf.IsChecked) {
-                        $pdf = [NillyQrBarcodeEngineV4]::RenderQrPdf($qr, $fgHex, $bgHex, $qOpt, $cap)
+                        $pdf = [NillyQrBarcodeEngineV5]::RenderQrPdf($qr, $fgHex, $bgHex, $qOpt, $cap)
                         [System.IO.File]::WriteAllBytes("$basePath.pdf", $pdf)
                     }
                     if ($chkPng.IsChecked) {
-                        $bmp = [NillyQrBarcodeEngineV4]::RenderQrBitmap($qr, 1800, $fgCol, $bgCol, $qOpt, $cap)
+                        $bmp = [NillyQrBarcodeEngineV5]::RenderQrBitmap($qr, 1800, $fgCol, $bgCol, $qOpt, $cap)
                         $bmp.Save("$basePath.png", [System.Drawing.Imaging.ImageFormat]::Png)
                         $bmp.Dispose()
                     }
                 } else {
                     $bOpt = Get-CurrentBarcodeOptions
-                    $bc = [NillyQrBarcodeEngineV4]::EncodeBarcode($codePart, $curFmt)
+                    $bc = [NillyQrBarcodeEngineV5]::EncodeBarcode($codePart, $curFmt)
                     $safeCode = ($bc.NormalizedText -replace '[^a-zA-Z0-9_\-]','')
                     $fileStem = if ($namePart) { "${safeBase}_${safeCode}" } else { "$($bc.Format)_${safeCode}" }
                     $basePath = Join-Path $outDir $fileStem
                     if ($chkSvg.IsChecked) {
-                        $svg = [NillyQrBarcodeEngineV4]::RenderBarcodeSvg($bc, $fgHex, $bgHex, $cap, $bOpt)
+                        $svg = [NillyQrBarcodeEngineV5]::RenderBarcodeSvg($bc, $fgHex, $bgHex, $cap, $bOpt)
                         [System.IO.File]::WriteAllText("$basePath.svg", $svg, [System.Text.UTF8Encoding]::new($false))
                     }
                     if ($chkPdf.IsChecked) {
-                        $pdf = [NillyQrBarcodeEngineV4]::RenderBarcodePdf($bc, $fgHex, $bgHex, $cap, $bOpt)
+                        $pdf = [NillyQrBarcodeEngineV5]::RenderBarcodePdf($bc, $fgHex, $bgHex, $cap, $bOpt)
                         [System.IO.File]::WriteAllBytes("$basePath.pdf", $pdf)
                     }
                     if ($chkPng.IsChecked) {
-                        $bmp = [NillyQrBarcodeEngineV4]::RenderBarcodeBitmap($bc, 12, $fgCol, $bgCol, $cap, $bOpt)
+                        $bmp = [NillyQrBarcodeEngineV5]::RenderBarcodeBitmap($bc, 12, $fgCol, $bgCol, $cap, $bOpt)
                         $bmp.Save("$basePath.png", [System.Drawing.Imaging.ImageFormat]::Png)
                         $bmp.Dispose()
                     }
@@ -2756,9 +2753,9 @@ function Initialize-QrBarcodeTool {
         $dlg.FileName = if ($script:QRState.LastMode -eq "QR") { "nilly-qrcode.svg" } else { "nilly-barcode-$($script:QRState.LastBc.Format)-$(($script:QRState.LastBc.NormalizedText -replace '[^a-zA-Z0-9_\-]','')).svg" }
         if ($dlg.ShowDialog() -eq $true) {
             $svg = if ($script:QRState.LastMode -eq "QR") {
-                [NillyQrBarcodeEngineV4]::RenderQrSvg($script:QRState.LastQr, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastQrOpt, $script:QRState.LastCaption)
+                [NillyQrBarcodeEngineV5]::RenderQrSvg($script:QRState.LastQr, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastQrOpt, $script:QRState.LastCaption)
             } else {
-                [NillyQrBarcodeEngineV4]::RenderBarcodeSvg($script:QRState.LastBc, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
+                [NillyQrBarcodeEngineV5]::RenderBarcodeSvg($script:QRState.LastBc, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
             }
             [System.IO.File]::WriteAllText($dlg.FileName, $svg, [System.Text.UTF8Encoding]::new($false))
             $script:QRState.Ui.TxtQRStatus.Text = "Αποθηκεύτηκε Vector SVG: $($dlg.FileName)"
@@ -2773,9 +2770,9 @@ function Initialize-QrBarcodeTool {
             $dlg.FileName = if ($script:QRState.LastMode -eq "QR") { "nilly-qrcode-cmyk.pdf" } else { "nilly-barcode-$($script:QRState.LastBc.Format)-$(($script:QRState.LastBc.NormalizedText -replace '[^a-zA-Z0-9_\-]',''))-k100.pdf" }
             if ($dlg.ShowDialog() -eq $true) {
                 $pdf = if ($script:QRState.LastMode -eq "QR") {
-                    [NillyQrBarcodeEngineV4]::RenderQrPdf($script:QRState.LastQr, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastQrOpt, $script:QRState.LastCaption)
+                    [NillyQrBarcodeEngineV5]::RenderQrPdf($script:QRState.LastQr, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastQrOpt, $script:QRState.LastCaption)
                 } else {
-                    [NillyQrBarcodeEngineV4]::RenderBarcodePdf($script:QRState.LastBc, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
+                    [NillyQrBarcodeEngineV5]::RenderBarcodePdf($script:QRState.LastBc, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
                 }
                 [System.IO.File]::WriteAllBytes($dlg.FileName, $pdf)
                 $script:QRState.Ui.TxtQRStatus.Text = "Αποθηκεύτηκε Print-Ready CMYK PDF (Pure K100): $($dlg.FileName)"
@@ -2792,9 +2789,9 @@ function Initialize-QrBarcodeTool {
             $fgCol = Parse-HexColorSafe $script:QRState.LastFgHex ([System.Drawing.Color]::Black)
             $bgCol = Parse-HexColorSafe $script:QRState.LastBgHex ([System.Drawing.Color]::White)
             $bmp = if ($script:QRState.LastMode -eq "QR") {
-                [NillyQrBarcodeEngineV4]::RenderQrBitmap($script:QRState.LastQr, 1800, $fgCol, $bgCol, $script:QRState.LastQrOpt, $script:QRState.LastCaption)
+                [NillyQrBarcodeEngineV5]::RenderQrBitmap($script:QRState.LastQr, 1800, $fgCol, $bgCol, $script:QRState.LastQrOpt, $script:QRState.LastCaption)
             } else {
-                [NillyQrBarcodeEngineV4]::RenderBarcodeBitmap($script:QRState.LastBc, 12, $fgCol, $bgCol, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
+                [NillyQrBarcodeEngineV5]::RenderBarcodeBitmap($script:QRState.LastBc, 12, $fgCol, $bgCol, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
             }
             $bmp.SetResolution(300, 300)
             $bmp.Save($dlg.FileName, [System.Drawing.Imaging.ImageFormat]::Png)
@@ -2809,9 +2806,9 @@ function Initialize-QrBarcodeTool {
             $fgCol = Parse-HexColorSafe $script:QRState.LastFgHex ([System.Drawing.Color]::Black)
             $bgCol = Parse-HexColorSafe $script:QRState.LastBgHex ([System.Drawing.Color]::White)
             $bmp = if ($script:QRState.LastMode -eq "QR") {
-                [NillyQrBarcodeEngineV4]::RenderQrBitmap($script:QRState.LastQr, 1024, $fgCol, $bgCol, $script:QRState.LastQrOpt, $script:QRState.LastCaption)
+                [NillyQrBarcodeEngineV5]::RenderQrBitmap($script:QRState.LastQr, 1024, $fgCol, $bgCol, $script:QRState.LastQrOpt, $script:QRState.LastCaption)
             } else {
-                [NillyQrBarcodeEngineV4]::RenderBarcodeBitmap($script:QRState.LastBc, 8, $fgCol, $bgCol, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
+                [NillyQrBarcodeEngineV5]::RenderBarcodeBitmap($script:QRState.LastBc, 8, $fgCol, $bgCol, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
             }
             $img = Convert-BitmapToWpfImage $bmp
             $bmp.Dispose()
@@ -2827,9 +2824,9 @@ function Initialize-QrBarcodeTool {
             if (-not $script:QRState.LastQr -and -not $script:QRState.LastBc) { Invoke-NillyGenerateCode }
             try {
                 $svg = if ($script:QRState.LastMode -eq "QR") {
-                    [NillyQrBarcodeEngineV4]::RenderQrSvg($script:QRState.LastQr, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastQrOpt, $script:QRState.LastCaption)
+                    [NillyQrBarcodeEngineV5]::RenderQrSvg($script:QRState.LastQr, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastQrOpt, $script:QRState.LastCaption)
                 } else {
-                    [NillyQrBarcodeEngineV4]::RenderBarcodeSvg($script:QRState.LastBc, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
+                    [NillyQrBarcodeEngineV5]::RenderBarcodeSvg($script:QRState.LastBc, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
                 }
                 [System.Windows.Clipboard]::SetText($svg)
                 $script:QRState.Ui.TxtQRStatus.Text = "Αντιγράφηκε Vector SVG στο Clipboard (Ctrl+V σε Affinity/Figma)!"
