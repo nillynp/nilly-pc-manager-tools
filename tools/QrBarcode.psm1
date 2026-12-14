@@ -15,7 +15,7 @@ Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
 
-if (-not ([System.Management.Automation.PSTypeName]'NillyQrBarcodeEngineV2').Type) {
+if (-not ([System.Management.Automation.PSTypeName]'NillyQrBarcodeEngineV3').Type) {
     Add-Type -ReferencedAssemblies @('System.Drawing') -TypeDefinition @"
 using System;
 using System.Collections.Generic;
@@ -25,7 +25,7 @@ using System.Drawing.Imaging;
 using System.Globalization;
 using System.Text;
 
-public static class NillyQrBarcodeEngineV2 {
+public static class NillyQrBarcodeEngineV3 {
     // =========================================================================
     // 1. ISO/IEC 18004 QR CODE ENCODER (Versions 1-20, Byte Mode UTF-8, L/M/Q/H)
     // =========================================================================
@@ -319,7 +319,7 @@ public static class NillyQrBarcodeEngineV2 {
         return (x < 7 && y < 7) || (x >= size - 7 && y < 7) || (x < 7 && y >= size - 7);
     }
 
-    public static Bitmap RenderQrBitmap(QrResult qr, int pxSize, Color fg, Color bg, bool roundedDots, string caption) {
+    public static Bitmap RenderQrBitmap(QrResult qr, int pxSize, Color fg, Color bg, bool roundedDots, string caption, bool transparentBg) {
         const int quiet = 4;
         int totalMod = qr.Size + quiet * 2;
         int extraH = string.IsNullOrWhiteSpace(caption) ? 0 : Math.Max(34, pxSize / 12);
@@ -327,7 +327,7 @@ public static class NillyQrBarcodeEngineV2 {
         using (Graphics g = Graphics.FromImage(bmp)) {
             g.SmoothingMode = roundedDots ? SmoothingMode.AntiAlias : SmoothingMode.None;
             g.PixelOffsetMode = PixelOffsetMode.Half;
-            g.Clear(bg);
+            g.Clear(transparentBg ? Color.Transparent : bg);
             float modPx = (float)pxSize / totalMod;
             using (SolidBrush fgBrush = new SolidBrush(fg)) {
                 for (int y = 0; y < qr.Size; y++)
@@ -340,6 +340,7 @@ public static class NillyQrBarcodeEngineV2 {
                         } else g.FillRectangle(fgBrush, rx, ry, modPx + 0.35f, modPx + 0.35f);
                     }
                 if (extraH > 0) {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
                     using (Font f = new Font("Segoe UI", Math.Max(11f, extraH * 0.42f), FontStyle.Bold))
                     using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                         g.DrawString(caption.Trim(), f, fgBrush, new RectangleF(8, pxSize - 4, pxSize - 16, extraH), sf);
@@ -349,7 +350,11 @@ public static class NillyQrBarcodeEngineV2 {
         return bmp;
     }
 
-    public static string RenderQrSvg(QrResult qr, string fgHex, string bgHex, bool roundedDots, string caption) {
+    public static Bitmap RenderQrBitmap(QrResult qr, int pxSize, Color fg, Color bg, bool roundedDots, string caption) {
+        return RenderQrBitmap(qr, pxSize, fg, bg, roundedDots, caption, false);
+    }
+
+    public static string RenderQrSvg(QrResult qr, string fgHex, string bgHex, bool roundedDots, string caption, bool transparentBg) {
         const int quiet = 4, unit = 10;
         int totalW = (qr.Size + quiet * 2) * unit;
         bool hasCap = !string.IsNullOrWhiteSpace(caption);
@@ -360,7 +365,8 @@ public static class NillyQrBarcodeEngineV2 {
         sb.AppendFormat(CultureInfo.InvariantCulture,
             "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {0} {1}\" width=\"{0}\" height=\"{1}\" shape-rendering=\"{2}\">\n",
             totalW, totalH, roundedDots ? "geometricPrecision" : "crispEdges");
-        sb.AppendFormat("  <rect width=\"100%\" height=\"100%\" fill=\"{0}\"/>\n", bgHex);
+        if (!transparentBg)
+            sb.AppendFormat("  <rect width=\"100%\" height=\"100%\" fill=\"{0}\"/>\n", bgHex);
         sb.AppendFormat("  <g fill=\"{0}\">\n", fgHex);
         for (int y = 0; y < qr.Size; y++)
             for (int x = 0; x < qr.Size; x++) {
@@ -380,6 +386,10 @@ public static class NillyQrBarcodeEngineV2 {
         }
         sb.AppendLine("</svg>");
         return sb.ToString();
+    }
+
+    public static string RenderQrSvg(QrResult qr, string fgHex, string bgHex, bool roundedDots, string caption) {
+        return RenderQrSvg(qr, fgHex, bgHex, roundedDots, caption, false);
     }
 
     // =========================================================================
@@ -712,7 +722,17 @@ public static class NillyQrBarcodeEngineV2 {
         public DigitSlot(char g, float cx, float hs) { Glyph = g; CenterMod = cx; HeightScale = hs; }
     }
 
+    public class BarcodeRenderOptions {
+        public string Style = "CLASSIC";      // CLASSIC, PACKAGING_BATCH, PACKAGING_BOX, FLAT
+        public string BatchLabel = "Batch No:";
+        public int ScalePercent = 100;        // GS1 magnification: 80, 100, 120, 150, 200
+        public string HeightMode = "STANDARD";// COMPACT, STANDARD, TALL
+        public double BwrMm = 0.0;            // Bar Width Reduction in mm (0, 0.02, 0.04)
+        public bool TransparentBg = false;    // Outside corners of rounded box are always transparent
+    }
+
     private static string _cachedOcrFont = null;
+    private static string _cachedLabelFont = null;
     private static string PickOcrBFontName() {
         if (_cachedOcrFont != null) return _cachedOcrFont;
         string[] prefs = { "OCR-B 10 BT", "OCR-B", "OCRB", "OCR B", "CFOCR-B", "Cf OcrB", "Consolas", "Cascadia Mono", "Courier New" };
@@ -729,18 +749,34 @@ public static class NillyQrBarcodeEngineV2 {
         return _cachedOcrFont;
     }
 
-    private static List<DigitSlot> BuildGs1DigitSlots(BarcodeResult bc) {
+    private static string PickLabelBoldFontName() {
+        if (_cachedLabelFont != null) return _cachedLabelFont;
+        string[] prefs = { "Montserrat", "Segoe UI", "Roboto", "Arial" };
+        try {
+            using (System.Drawing.Text.InstalledFontCollection ifc = new System.Drawing.Text.InstalledFontCollection()) {
+                HashSet<string> avail = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (FontFamily ff in ifc.Families) avail.Add(ff.Name);
+                foreach (string p in prefs) {
+                    if (avail.Contains(p)) { _cachedLabelFont = p; return _cachedLabelFont; }
+                }
+            }
+        } catch {}
+        _cachedLabelFont = "Arial";
+        return _cachedLabelFont;
+    }
+
+    private static List<DigitSlot> BuildGs1DigitSlots(BarcodeResult bc, bool flatStyle) {
         List<DigitSlot> slots = new List<DigitSlot>();
         string d = bc.NormalizedText ?? "";
         string fmt = (bc.Format ?? "").ToUpperInvariant();
 
         if ((fmt == "EAN13" || fmt == "ISBN13" || fmt == "ISSN") && d.Length == 13) {
             // GS1 / ISO-15420 EAN-13 exact per-digit geometry (95 modules, QuietLeft=11, QuietRight=7)
-            slots.Add(new DigitSlot(d[0], -5.3f, 1.0f));
-            float leftStart = 3.8f, leftSpan = 40.4f; // inside [3..45]
+            slots.Add(new DigitSlot(d[0], flatStyle ? -6.2f : -5.3f, 1.0f));
+            float leftStart = flatStyle ? 3.5f : 3.8f, leftSpan = flatStyle ? 41.0f : 40.4f; // inside [3..45]
             for (int k = 0; k < 6; k++)
                 slots.Add(new DigitSlot(d[1 + k], leftStart + (k + 0.5f) * (leftSpan / 6f), 1.0f));
-            float rightStart = 50.8f, rightSpan = 40.4f; // inside [50..92]
+            float rightStart = flatStyle ? 50.5f : 50.8f, rightSpan = flatStyle ? 41.0f : 40.4f; // inside [50..92]
             for (int k = 0; k < 6; k++)
                 slots.Add(new DigitSlot(d[7 + k], rightStart + (k + 0.5f) * (rightSpan / 6f), 1.0f));
         }
@@ -774,10 +810,10 @@ public static class NillyQrBarcodeEngineV2 {
         return slots;
     }
 
-    private static GraphicsPath BuildPositionedDigitPath(char glyph, string fontName, float centerX, float baselineY, float targetCapH) {
-        GraphicsPath gp = new GraphicsPath();
+    private static GraphicsPath BuildPositionedDigitPath(char glyph, string fontName, float centerX, float baselineY, float targetCapH, bool forceRegular) {
+        GraphicsPath gp = new GraphicsPath(FillMode.Winding);
         const float refEm = 100f;
-        FontStyle st = fontName.IndexOf("OCR", StringComparison.OrdinalIgnoreCase) >= 0 ? FontStyle.Regular : FontStyle.Bold;
+        FontStyle st = (forceRegular || fontName.IndexOf("OCR", StringComparison.OrdinalIgnoreCase) >= 0) ? FontStyle.Regular : FontStyle.Bold;
         using (FontFamily ff = new FontFamily(fontName))
         using (StringFormat sf = StringFormat.GenericTypographic) {
             // Reference '0' establishes uniform GS1 cap-height & baseline across all digits 0-9
@@ -801,6 +837,53 @@ public static class NillyQrBarcodeEngineV2 {
             }
         }
         return gp;
+    }
+
+    private static GraphicsPath BuildOutlinedTextPath(string text, string fontName, FontStyle style, float anchorX, float baselineY, float targetCapH, bool centerAlign, float maxWidth) {
+        GraphicsPath gp = new GraphicsPath(FillMode.Winding);
+        if (string.IsNullOrWhiteSpace(text)) return gp;
+        const float refEm = 100f;
+        using (FontFamily ff = new FontFamily(fontName))
+        using (StringFormat sf = StringFormat.GenericTypographic) {
+            RectangleF refB;
+            using (GraphicsPath refGp = new GraphicsPath()) {
+                refGp.AddString("H", ff, (int)style, refEm, new PointF(0f, 0f), sf);
+                refB = refGp.GetBounds();
+            }
+            gp.AddString(text, ff, (int)style, refEm, new PointF(0f, 0f), sf);
+            RectangleF gb = gp.GetBounds();
+            if (refB.Height <= 0.01f || gb.Width <= 0.01f) return gp;
+
+            float k = targetCapH / refB.Height;
+            float kx = k;
+            if (maxWidth > 1f && gb.Width * k > maxWidth) {
+                float shrink = maxWidth / (gb.Width * k);
+                kx = k * shrink;
+                k = k * Math.Max(0.72f, shrink);
+            }
+            float gyBase = refB.Y + refB.Height;
+            float tx = centerAlign ? (anchorX - (gb.X + gb.Width * 0.5f) * kx) : (anchorX - gb.X * kx);
+
+            using (Matrix m = new Matrix()) {
+                m.Translate(tx, baselineY - gyBase * k);
+                m.Scale(kx, k);
+                gp.Transform(m);
+            }
+        }
+        return gp;
+    }
+
+    private static GraphicsPath CreateRoundedRectPath(float x, float y, float w, float h, float r) {
+        GraphicsPath path = new GraphicsPath();
+        float maxR = Math.Min(w, h) * 0.5f;
+        if (r > maxR) r = maxR;
+        float d = r * 2f;
+        path.AddArc(x, y, d, d, 180f, 90f);
+        path.AddArc(x + w - d, y, d, d, 270f, 90f);
+        path.AddArc(x + w - d, y + h - d, d, d, 0f, 90f);
+        path.AddArc(x, y + h - d, d, d, 90f, 90f);
+        path.CloseFigure();
+        return path;
     }
 
     private static string GraphicsPathToSvgD(GraphicsPath gp) {
@@ -833,204 +916,383 @@ public static class NillyQrBarcodeEngineV2 {
         return d.ToString();
     }
 
-    public static Bitmap RenderBarcodeBitmap(BarcodeResult bc, int scale, Color fg, Color bg, string caption) {
-        if (scale < 2) scale = 2;
-        List<DigitSlot> gs1Slots = BuildGs1DigitSlots(bc);
+    private sealed class BarcodeLayout {
+        public string Style;
+        public bool IsPackaging;
+        public bool HasBatchStrip;
+        public bool FlatBars;
+        public bool IsGs1;
+        public List<DigitSlot> Gs1Slots;
+        public float Unit;
+        public float OuterPad;
+        public float CardX, CardY, CardW, CardH, CornerR, BorderStroke;
+        public float Bearer;
+        public float TopHeaderH;
+        public float BarX0, BarY0, BarH, GuardExtra;
+        public float DigitCapH, DigitBaselineY;
+        public float DividerY, BatchStripH, BatchTextX, BatchBaselineY, BatchCapH, BatchMaxW;
+        public float CapH, CapY;
+        public float TotalW, TotalH;
+        public double PhysWmm, PhysHmm;
+        public float BwrUnit;
+    }
+
+    private static BarcodeLayout ComputeBarcodeLayout(BarcodeResult bc, float unit, BarcodeRenderOptions opt, string caption) {
+        if (opt == null) opt = new BarcodeRenderOptions();
+        string style = (opt.Style ?? "CLASSIC").ToUpperInvariant();
+        bool isPackaging = (style == "PACKAGING_BATCH" || style == "PACKAGING_BOX");
+        bool hasBatchStrip = (style == "PACKAGING_BATCH");
+        bool flatBars = isPackaging || (style == "FLAT");
+
+        List<DigitSlot> gs1Slots = BuildGs1DigitSlots(bc, flatBars);
         bool isGs1 = gs1Slots.Count > 0;
 
-        int bearer = bc.BearerBox ? scale * 4 : 0;
-        int totalMods = bc.QuietLeft + bc.Bits.Length + bc.QuietRight;
-        int w = totalMods * scale + bearer * 2;
-        int topHeaderH = string.IsNullOrWhiteSpace(bc.TopHeader) ? 0 : (int)Math.Round(scale * 10.5);
-        int barH = (int)Math.Round(scale * (isGs1 ? 47.0 : 44.0));
-        int guardExtra = (int)Math.Round(scale * (isGs1 ? 8.4 : 6.0));
-        int topPad = (int)Math.Round(scale * 3.5) + topHeaderH + bearer;
-        float digitCapH = scale * (isGs1 ? 7.6f : 6.6f);
-        float digitBaselineY = topPad + barH + guardExtra + (isGs1 ? scale * 0.2f : scale * 2.5f);
-        int capH = string.IsNullOrWhiteSpace(caption) ? 0 : (int)Math.Round(scale * 9.5);
-        int bottomPad = (int)Math.Round(scale * 3.5);
-        int h = (int)Math.Ceiling(digitBaselineY + (isGs1 ? scale * 1.2f : scale * 4.5f) + bearer + capH + bottomPad);
+        int scalePct = opt.ScalePercent < 50 ? 100 : (opt.ScalePercent > 300 ? 200 : opt.ScalePercent);
+        double mmPerMod = 0.330 * (scalePct / 100.0);
+        double bwrMod = (opt.BwrMm > 0 && mmPerMod > 0) ? Math.Min(0.35, opt.BwrMm / mmPerMod) : 0.0;
 
+        string hMode = (opt.HeightMode ?? "STANDARD").ToUpperInvariant();
+        float barHMod;
+        if (hMode == "COMPACT") barHMod = isGs1 ? 28.0f : 27.0f;
+        else if (hMode == "TALL") barHMod = isGs1 ? 58.0f : 54.0f;
+        else barHMod = isGs1 ? 47.0f : 44.0f;
+
+        BarcodeLayout lo = new BarcodeLayout();
+        lo.Style = style;
+        lo.IsPackaging = isPackaging;
+        lo.HasBatchStrip = hasBatchStrip;
+        lo.FlatBars = flatBars;
+        lo.IsGs1 = isGs1;
+        lo.Gs1Slots = gs1Slots;
+        lo.Unit = unit;
+        lo.BwrUnit = (float)(bwrMod * unit);
+
+        bool hasTop = !string.IsNullOrWhiteSpace(bc.TopHeader);
+        bool hasCap = !string.IsNullOrWhiteSpace(caption);
+
+        if (isPackaging) {
+            lo.Bearer = 0f;
+            lo.OuterPad = 1.6f * unit;
+            lo.BorderStroke = 1.45f * unit;
+            lo.CornerR = 11.5f * unit;
+            float padLeftMod = isGs1 ? 5.5f : 6.0f;
+            float padRightMod = isGs1 ? 7.0f : 6.0f;
+            float innerWMod = padLeftMod + bc.QuietLeft + bc.Bits.Length + bc.QuietRight + padRightMod;
+
+            lo.CardX = lo.OuterPad;
+            lo.CardY = lo.OuterPad;
+            lo.CardW = innerWMod * unit;
+            lo.TopHeaderH = hasTop ? 8.5f * unit : 0f;
+
+            float topInnerPad = 5.8f * unit + lo.TopHeaderH;
+            lo.BarX0 = lo.CardX + (padLeftMod + bc.QuietLeft) * unit;
+            lo.BarY0 = lo.CardY + topInnerPad;
+            lo.BarH = barHMod * unit;
+            lo.GuardExtra = 0f;
+
+            lo.DigitCapH = (isGs1 ? 8.2f : 7.0f) * unit;
+            lo.DigitBaselineY = lo.BarY0 + lo.BarH + 2.8f * unit + lo.DigitCapH;
+
+            if (hasBatchStrip) {
+                lo.DividerY = lo.DigitBaselineY + 3.4f * unit;
+                lo.BatchStripH = 13.6f * unit;
+                lo.CardH = (lo.DividerY - lo.CardY) + lo.BatchStripH;
+                lo.BatchCapH = 6.8f * unit;
+                lo.BatchTextX = lo.CardX + 11.5f * unit;
+                lo.BatchBaselineY = lo.DividerY + (lo.BatchStripH * 0.5f) + (lo.BatchCapH * 0.36f);
+                lo.BatchMaxW = lo.CardW - 22.0f * unit;
+            } else {
+                lo.DividerY = 0f;
+                lo.BatchStripH = 0f;
+                lo.CardH = (lo.DigitBaselineY - lo.CardY) + 5.8f * unit;
+            }
+
+            lo.CapH = hasCap ? 8.8f * unit : 0f;
+            lo.TotalW = lo.CardW + lo.OuterPad * 2f;
+            lo.TotalH = (float)Math.Ceiling(lo.CardY + lo.CardH + lo.OuterPad + lo.CapH);
+            lo.CapY = lo.CardY + lo.CardH + lo.OuterPad + 5.8f * unit;
+        } else {
+            lo.Bearer = bc.BearerBox ? 3.5f * unit : 0f;
+            lo.OuterPad = 0f;
+            int totalMods = bc.QuietLeft + bc.Bits.Length + bc.QuietRight;
+            lo.TotalW = totalMods * unit + lo.Bearer * 2f;
+            lo.TopHeaderH = hasTop ? 10.0f * unit : 0f;
+            lo.BarX0 = lo.Bearer + bc.QuietLeft * unit;
+            lo.BarY0 = 3.5f * unit + lo.TopHeaderH + lo.Bearer;
+            lo.BarH = barHMod * unit;
+            lo.GuardExtra = flatBars ? 0f : (isGs1 ? 8.4f : 6.0f) * unit;
+            lo.DigitCapH = (isGs1 ? (flatBars ? 8.0f : 7.6f) : 6.6f) * unit;
+            lo.DigitBaselineY = flatBars
+                ? (lo.BarY0 + lo.BarH + 2.6f * unit + lo.DigitCapH)
+                : (lo.BarY0 + lo.BarH + lo.GuardExtra + (isGs1 ? 0.2f * unit : 2.5f * unit));
+            lo.CapH = hasCap ? 9.0f * unit : 0f;
+            lo.CapY = lo.DigitBaselineY + lo.Bearer + 7.2f * unit;
+            lo.TotalH = (float)Math.Ceiling(lo.DigitBaselineY + (isGs1 ? 1.8f * unit : 4.5f * unit) + lo.Bearer + lo.CapH + 3.5f * unit);
+        }
+
+        lo.PhysWmm = (lo.TotalW / unit) * mmPerMod;
+        lo.PhysHmm = (lo.TotalH / unit) * mmPerMod;
+        return lo;
+    }
+
+    public static string GetPhysicalDimsText(BarcodeResult bc, BarcodeRenderOptions opt, string caption) {
+        BarcodeLayout lo = ComputeBarcodeLayout(bc, 3.0f, opt, caption);
+        return string.Format(CultureInfo.InvariantCulture, "{0:0.0} × {1:0.0} mm", lo.PhysWmm, lo.PhysHmm);
+    }
+
+    public static Bitmap RenderBarcodeBitmap(BarcodeResult bc, int scale, Color fg, Color bg, string caption, BarcodeRenderOptions opt) {
+        if (scale < 2) scale = 2;
+        BarcodeLayout lo = ComputeBarcodeLayout(bc, (float)scale, opt, caption);
+        int w = Math.Max(16, (int)Math.Ceiling(lo.TotalW));
+        int h = Math.Max(16, (int)Math.Ceiling(lo.TotalH));
         string ocrFont = PickOcrBFontName();
+        string lblFont = PickLabelBoldFontName();
+
         Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
         bmp.SetResolution(300f, 300f);
         using (Graphics g = Graphics.FromImage(bmp)) {
-            g.Clear(bg);
-            using (SolidBrush fgBrush = new SolidBrush(fg)) {
-                if (topHeaderH > 0) {
-                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                    using (Font fh = new Font(ocrFont, Math.Max(9f, scale * 5.2f), FontStyle.Regular, GraphicsUnit.Pixel))
-                    using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                        g.DrawString(bc.TopHeader, fh, fgBrush, new RectangleF(0, scale * 1.5f, w, topHeaderH), sf);
-                }
+            if (lo.IsPackaging || (opt != null && opt.TransparentBg)) {
+                g.Clear(Color.Transparent);
+            } else {
+                g.Clear(bg);
+            }
 
-                // GS1 ITF-14 Bearer Box
-                g.SmoothingMode = SmoothingMode.None;
-                if (bc.BearerBox) {
-                    int bx = scale * 2, by = topPad - bearer;
-                    int bw = w - scale * 4, bh = barH + bearer * 2;
-                    using (Pen bp = new Pen(fg, bearer)) {
-                        g.DrawRectangle(bp, bx + bearer / 2f, by + bearer / 2f, bw - bearer, bh - bearer);
+            using (SolidBrush fgBrush = new SolidBrush(fg))
+            using (SolidBrush bgBrush = new SolidBrush(bg)) {
+                if (lo.IsPackaging) {
+                    g.SmoothingMode = SmoothingMode.HighQuality;
+                    float halfS = lo.BorderStroke * 0.5f;
+                    using (GraphicsPath cardPath = CreateRoundedRectPath(
+                        lo.CardX + halfS, lo.CardY + halfS,
+                        lo.CardW - lo.BorderStroke, lo.CardH - lo.BorderStroke,
+                        lo.CornerR)) {
+                        g.FillPath(bgBrush, cardPath);
+                        if (lo.HasBatchStrip) {
+                            using (Pen divPen = new Pen(fg, lo.BorderStroke)) {
+                                g.SetClip(cardPath);
+                                g.DrawLine(divPen, lo.CardX, lo.DividerY, lo.CardX + lo.CardW, lo.DividerY);
+                                g.ResetClip();
+                            }
+                        }
+                        using (Pen borderPen = new Pen(fg, lo.BorderStroke)) {
+                            borderPen.LineJoin = LineJoin.Round;
+                            g.DrawPath(borderPen, cardPath);
+                        }
                     }
                 }
 
-                // Draw merged solid bars (zero subpixel seams!)
+                if (lo.TopHeaderH > 0) {
+                    g.SmoothingMode = SmoothingMode.HighQuality;
+                    float hdrY = (lo.IsPackaging ? lo.CardY + 4.5f * scale : 2.5f * scale) + 4.8f * scale;
+                    using (GraphicsPath hdrGp = BuildOutlinedTextPath(bc.TopHeader, ocrFont, FontStyle.Regular, lo.TotalW * 0.5f, hdrY, 4.8f * scale, true, lo.TotalW * 0.88f))
+                        g.FillPath(fgBrush, hdrGp);
+                }
+
+                // GS1 ITF-14 Bearer Box (non-packaging mode)
+                if (!lo.IsPackaging && bc.BearerBox) {
+                    g.SmoothingMode = SmoothingMode.None;
+                    float bx = scale * 1.5f, by = lo.BarY0 - lo.Bearer;
+                    float bw = lo.TotalW - scale * 3f, bh = lo.BarH + lo.Bearer * 2f;
+                    using (Pen bp = new Pen(fg, lo.Bearer)) {
+                        g.DrawRectangle(bp, bx + lo.Bearer / 2f, by + lo.Bearer / 2f, bw - lo.Bearer, bh - lo.Bearer);
+                    }
+                }
+
+                // Draw merged solid bars (zero subpixel seams + optional BWR!)
+                g.SmoothingMode = lo.BwrUnit > 0.01f ? SmoothingMode.HighQuality : SmoothingMode.None;
                 int i = 0;
                 while (i < bc.Bits.Length) {
                     if (bc.Bits[i] != '1') { i++; continue; }
-                    bool isG = bc.GuardMask[i];
+                    bool isG = !lo.FlatBars && bc.GuardMask[i];
                     int start = i;
-                    while (i < bc.Bits.Length && bc.Bits[i] == '1' && bc.GuardMask[i] == isG) i++;
-                    int x = bearer + (bc.QuietLeft + start) * scale;
-                    int bw = (i - start) * scale;
-                    int bh = isG ? (barH + guardExtra) : barH;
-                    g.FillRectangle(fgBrush, x, topPad, bw, bh);
+                    while (i < bc.Bits.Length && bc.Bits[i] == '1' && ((!lo.FlatBars && bc.GuardMask[i]) == isG)) i++;
+                    float x = lo.BarX0 + start * scale + lo.BwrUnit * 0.5f;
+                    float bw = (i - start) * scale - lo.BwrUnit;
+                    if (bw < 0.5f) bw = 0.5f;
+                    float bh = isG ? (lo.BarH + lo.GuardExtra) : lo.BarH;
+                    g.FillRectangle(fgBrush, x, lo.BarY0, bw, bh);
                 }
 
                 // Draw crisp anti-aliased OCR-B digits
                 g.SmoothingMode = SmoothingMode.HighQuality;
-                if (isGs1) {
-                    float x0 = bearer + bc.QuietLeft * scale;
-                    for (int s = 0; s < gs1Slots.Count; s++) {
-                        DigitSlot sl = gs1Slots[s];
-                        float cx = x0 + sl.CenterMod * scale;
-                        float ch = digitCapH * sl.HeightScale;
-                        using (GraphicsPath gp = BuildPositionedDigitPath(sl.Glyph, ocrFont, cx, digitBaselineY, ch))
+                if (lo.IsGs1) {
+                    for (int s = 0; s < lo.Gs1Slots.Count; s++) {
+                        DigitSlot sl = lo.Gs1Slots[s];
+                        float cx = lo.BarX0 + sl.CenterMod * scale;
+                        float ch = lo.DigitCapH * sl.HeightScale;
+                        using (GraphicsPath gp = BuildPositionedDigitPath(sl.Glyph, ocrFont, cx, lo.DigitBaselineY, ch, lo.FlatBars))
                             g.FillPath(fgBrush, gp);
                     }
                 } else {
-                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                    using (Font f = new Font(ocrFont, Math.Max(10f, scale * 6.8f), FontStyle.Regular, GraphicsUnit.Pixel))
-                    using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near })
-                        g.DrawString(bc.HumanText, f, fgBrush, new RectangleF(0, topPad + barH + bearer + scale * 1.8f, w, scale * 12f), sf);
+                    float maxTextW = (lo.IsPackaging ? lo.CardW - 14f * scale : lo.TotalW - 8f * scale);
+                    using (GraphicsPath gp = BuildOutlinedTextPath(bc.HumanText, ocrFont, FontStyle.Regular, lo.TotalW * 0.5f, lo.DigitBaselineY, lo.DigitCapH, true, maxTextW))
+                        g.FillPath(fgBrush, gp);
                 }
 
-                if (capH > 0) {
-                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                    using (Font fc = new Font("Segoe UI", Math.Max(9f, scale * 4.4f), FontStyle.Regular, GraphicsUnit.Pixel))
-                    using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near })
-                        g.DrawString(caption.Trim(), fc, fgBrush, new RectangleF(0, digitBaselineY + bearer + scale * 2.2f, w, capH), sf);
+                // Draw Batch No: label inside bottom strip
+                if (lo.HasBatchStrip && opt != null && !string.IsNullOrWhiteSpace(opt.BatchLabel)) {
+                    using (GraphicsPath batchGp = BuildOutlinedTextPath(opt.BatchLabel.Trim(), lblFont, FontStyle.Bold, lo.BatchTextX, lo.BatchBaselineY, lo.BatchCapH, false, lo.BatchMaxW))
+                        g.FillPath(fgBrush, batchGp);
+                }
+
+                if (lo.CapH > 0) {
+                    using (GraphicsPath capGp = BuildOutlinedTextPath(caption.Trim(), lblFont, FontStyle.Regular, lo.TotalW * 0.5f, lo.CapY, 4.2f * scale, true, lo.TotalW * 0.92f))
+                        g.FillPath(fgBrush, capGp);
                 }
             }
         }
         return bmp;
     }
 
-    public static string RenderBarcodeSvg(BarcodeResult bc, string fgHex, string bgHex, string caption) {
-        const float unit = 3.0f; // 1 module = 3 SVG units (exact 0.330mm at 100% GS1 nominal size!)
-        List<DigitSlot> gs1Slots = BuildGs1DigitSlots(bc);
-        bool isGs1 = gs1Slots.Count > 0;
+    public static Bitmap RenderBarcodeBitmap(BarcodeResult bc, int scale, Color fg, Color bg, string caption) {
+        return RenderBarcodeBitmap(bc, scale, fg, bg, caption, new BarcodeRenderOptions());
+    }
 
-        float bearer = bc.BearerBox ? 10f : 0f;
-        int totalMods = bc.QuietLeft + bc.Bits.Length + bc.QuietRight;
-        float totalW = totalMods * unit + bearer * 2f;
-        bool hasTop = !string.IsNullOrWhiteSpace(bc.TopHeader);
-        float topHeaderH = hasTop ? 30f : 0f;
-        float barH = (isGs1 ? 47.0f : 44.0f) * unit;
-        float guardExtra = (isGs1 ? 8.4f : 6.0f) * unit;
-        float topPad = 3.5f * unit + topHeaderH + bearer;
-        float digitCapH = (isGs1 ? 7.6f : 6.6f) * unit;
-        float digitBaselineY = topPad + barH + guardExtra + (isGs1 ? 0.2f * unit : 2.5f * unit);
-        bool hasCap = !string.IsNullOrWhiteSpace(caption);
-        float capH = hasCap ? 26f : 0f;
-        float totalH = (float)Math.Ceiling(digitBaselineY + (isGs1 ? 1.2f * unit : 4.5f * unit) + bearer + capH + 3.5f * unit);
-
-        // Real-world GS1 physical millimeter dimensions (100% nominal EAN-13 = 37.29mm wide!)
-        double physWmm = (totalW / unit) * 0.330;
-        double physHmm = (totalH / unit) * 0.330;
-
+    public static string RenderBarcodeSvg(BarcodeResult bc, string fgHex, string bgHex, string caption, BarcodeRenderOptions opt) {
+        const float unit = 3.0f; // 1 module = 3 SVG units
+        if (opt == null) opt = new BarcodeRenderOptions();
+        BarcodeLayout lo = ComputeBarcodeLayout(bc, unit, opt, caption);
         string ocrFont = PickOcrBFontName();
-        StringBuilder sb = new StringBuilder(12288);
+        string lblFont = PickLabelBoldFontName();
+
+        StringBuilder sb = new StringBuilder(16384);
         sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
-        sb.AppendLine("<!-- GS1 / ISO-15420 Print-Ready Vector Barcode | Outlined OCR-B Curves (Zero Font Dependencies) -->");
+        sb.AppendFormat(CultureInfo.InvariantCulture,
+            "<!-- GS1 / ISO-15420 Print-Ready Vector Barcode ({0} | {1}% Scale | BWR {2:0.00}mm) | Outlined Vector Curves (Zero Font Dependencies) -->\n",
+            lo.Style, opt.ScalePercent, opt.BwrMm);
         sb.AppendLine("<!-- Generated by PC Manager & Tools | created by Nilly graphics (Sotiris Christos) | https://nillygraphics.com/ -->");
         sb.AppendFormat(CultureInfo.InvariantCulture,
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {0:0.##} {1:0.##}\" width=\"{2:0.##}mm\" height=\"{3:0.##}mm\" data-format=\"{4}\" data-code=\"{5}\">\n",
-            totalW, totalH, physWmm, physHmm,
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {0:0.##} {1:0.##}\" width=\"{2:0.##}mm\" height=\"{3:0.##}mm\" data-format=\"{4}\" data-code=\"{5}\" data-style=\"{6}\">\n",
+            lo.TotalW, lo.TotalH, lo.PhysWmm, lo.PhysHmm,
             System.Security.SecurityElement.Escape(bc.Format),
-            System.Security.SecurityElement.Escape(bc.NormalizedText));
-        sb.AppendFormat("  <rect width=\"100%\" height=\"100%\" fill=\"{0}\"/>\n", bgHex);
+            System.Security.SecurityElement.Escape(bc.NormalizedText),
+            System.Security.SecurityElement.Escape(lo.Style));
 
-        if (hasTop) {
-            string escTop = System.Security.SecurityElement.Escape(bc.TopHeader);
+        if (lo.IsPackaging) {
+            float halfS = lo.BorderStroke * 0.5f;
+            float rx = lo.CardX + halfS, ry = lo.CardY + halfS;
+            float rw = lo.CardW - lo.BorderStroke, rh = lo.CardH - lo.BorderStroke;
+            sb.AppendLine("  <defs>");
             sb.AppendFormat(CultureInfo.InvariantCulture,
-                "  <text x=\"{0:0.##}\" y=\"{1:0.##}\" text-anchor=\"middle\" font-family=\"OCR-B 10 BT, OCR-B, Consolas, monospace\" font-size=\"17\" fill=\"{2}\">{3}</text>\n",
-                totalW / 2f, 24f, fgHex, escTop);
+                "    <clipPath id=\"card-clip\"><rect x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{3:0.##}\" rx=\"{4:0.##}\" ry=\"{4:0.##}\"/></clipPath>\n",
+                rx, ry, rw, rh, lo.CornerR);
+            sb.AppendLine("  </defs>");
+            // Rounded white label fill (transparent outside corners!)
+            sb.AppendFormat(CultureInfo.InvariantCulture,
+                "  <rect id=\"label-bg\" x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{3:0.##}\" rx=\"{4:0.##}\" ry=\"{4:0.##}\" fill=\"{5}\"/>\n",
+                rx, ry, rw, rh, lo.CornerR, bgHex);
+            if (lo.HasBatchStrip) {
+                sb.AppendFormat(CultureInfo.InvariantCulture,
+                    "  <line id=\"batch-divider\" x1=\"{0:0.##}\" y1=\"{1:0.##}\" x2=\"{2:0.##}\" y2=\"{1:0.##}\" stroke=\"{3}\" stroke-width=\"{4:0.##}\" clip-path=\"url(#card-clip)\"/>\n",
+                    lo.CardX, lo.DividerY, lo.CardX + lo.CardW, fgHex, lo.BorderStroke);
+            }
+            sb.AppendFormat(CultureInfo.InvariantCulture,
+                "  <rect id=\"label-border\" x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{3:0.##}\" rx=\"{4:0.##}\" ry=\"{4:0.##}\" fill=\"none\" stroke=\"{5}\" stroke-width=\"{6:0.##}\"/>\n",
+                rx, ry, rw, rh, lo.CornerR, fgHex, lo.BorderStroke);
+        } else if (!opt.TransparentBg) {
+            sb.AppendFormat("  <rect id=\"canvas-bg\" width=\"100%\" height=\"100%\" fill=\"{0}\"/>\n", bgHex);
         }
 
-        if (bc.BearerBox) {
-            sb.AppendFormat(CultureInfo.InvariantCulture,
-                "  <rect x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{3:0.##}\" fill=\"none\" stroke=\"{4}\" stroke-width=\"{5:0.##}\"/>\n",
-                bearer / 2f + 4f, topPad - bearer / 2f, totalW - bearer - 8f, barH + bearer, fgHex, bearer);
+        if (lo.TopHeaderH > 0) {
+            float hdrY = (lo.IsPackaging ? lo.CardY + 4.5f * unit : 2.5f * unit) + 4.8f * unit;
+            using (GraphicsPath hdrGp = BuildOutlinedTextPath(bc.TopHeader, ocrFont, FontStyle.Regular, lo.TotalW * 0.5f, hdrY, 4.8f * unit, true, lo.TotalW * 0.88f)) {
+                string dAttr = GraphicsPathToSvgD(hdrGp);
+                if (!string.IsNullOrEmpty(dAttr))
+                    sb.AppendFormat("  <path id=\"top-header-outlined\" fill=\"{0}\" d=\"{1}\"/>\n", fgHex, dAttr);
+            }
         }
 
-        // 1. Merged solid bars (1 clean <rect> per bar — zero anti-alias seams in Illustrator / CorelDRAW!)
+        if (!lo.IsPackaging && bc.BearerBox) {
+            sb.AppendFormat(CultureInfo.InvariantCulture,
+                "  <rect id=\"bearer-box\" x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{3:0.##}\" fill=\"none\" stroke=\"{4}\" stroke-width=\"{5:0.##}\"/>\n",
+                lo.Bearer / 2f + 4f, lo.BarY0 - lo.Bearer / 2f, lo.TotalW - lo.Bearer - 8f, lo.BarH + lo.Bearer, fgHex, lo.Bearer);
+        }
+
+        // 1. Merged solid bars (1 clean <rect> per bar — zero anti-alias seams in Illustrator / CorelDRAW / Affinity!)
         sb.AppendFormat("  <g id=\"bars\" fill=\"{0}\" shape-rendering=\"crispEdges\">\n", fgHex);
         int i = 0;
         while (i < bc.Bits.Length) {
             if (bc.Bits[i] != '1') { i++; continue; }
-            bool isG = bc.GuardMask[i];
+            bool isG = !lo.FlatBars && bc.GuardMask[i];
             int start = i;
-            while (i < bc.Bits.Length && bc.Bits[i] == '1' && bc.GuardMask[i] == isG) i++;
-            float x = bearer + (bc.QuietLeft + start) * unit;
-            float bw = (i - start) * unit;
-            float bh = isG ? (barH + guardExtra) : barH;
+            while (i < bc.Bits.Length && bc.Bits[i] == '1' && ((!lo.FlatBars && bc.GuardMask[i]) == isG)) i++;
+            float x = lo.BarX0 + start * unit + lo.BwrUnit * 0.5f;
+            float bw = (i - start) * unit - lo.BwrUnit;
+            if (bw < 0.25f) bw = 0.25f;
+            float bh = isG ? (lo.BarH + lo.GuardExtra) : lo.BarH;
             sb.AppendFormat(CultureInfo.InvariantCulture,
-                "    <rect x=\"{0:0.##}\" y=\"{1:0.##}\" width=\"{2:0.##}\" height=\"{3:0.##}\"/>\n", x, topPad, bw, bh);
+                "    <rect x=\"{0:0.###}\" y=\"{1:0.##}\" width=\"{2:0.###}\" height=\"{3:0.##}\"/>\n", x, lo.BarY0, bw, bh);
         }
         sb.AppendLine("  </g>");
 
         // 2. Outlined vector OCR-B digits (100% font-independent cubic Bezier <path> curves!)
-        if (isGs1) {
-            sb.AppendFormat("  <g id=\"digits-outlined\" fill=\"{0}\">\n", fgHex);
-            float x0 = bearer + bc.QuietLeft * unit;
-            for (int s = 0; s < gs1Slots.Count; s++) {
-                DigitSlot sl = gs1Slots[s];
-                float cx = x0 + sl.CenterMod * unit;
-                float ch = digitCapH * sl.HeightScale;
-                using (GraphicsPath gp = BuildPositionedDigitPath(sl.Glyph, ocrFont, cx, digitBaselineY, ch)) {
+        sb.AppendFormat("  <g id=\"digits-outlined\" fill=\"{0}\">\n", fgHex);
+        if (lo.IsGs1) {
+            for (int s = 0; s < lo.Gs1Slots.Count; s++) {
+                DigitSlot sl = lo.Gs1Slots[s];
+                float cx = lo.BarX0 + sl.CenterMod * unit;
+                float ch = lo.DigitCapH * sl.HeightScale;
+                using (GraphicsPath gp = BuildPositionedDigitPath(sl.Glyph, ocrFont, cx, lo.DigitBaselineY, ch, lo.FlatBars)) {
                     string dAttr = GraphicsPathToSvgD(gp);
                     if (!string.IsNullOrEmpty(dAttr))
                         sb.AppendFormat("    <path d=\"{0}\"/>\n", dAttr);
                 }
             }
-            sb.AppendLine("  </g>");
         } else {
-            string escHuman = System.Security.SecurityElement.Escape(bc.HumanText);
-            sb.AppendFormat(CultureInfo.InvariantCulture,
-                "  <text x=\"{0:0.##}\" y=\"{1:0.##}\" text-anchor=\"middle\" font-family=\"OCR-B 10 BT, OCR-B, Consolas, monospace\" font-size=\"20\" fill=\"{2}\">{3}</text>\n",
-                totalW / 2f, topPad + barH + bearer + 25f, fgHex, escHuman);
+            float maxTextW = (lo.IsPackaging ? lo.CardW - 14f * unit : lo.TotalW - 8f * unit);
+            using (GraphicsPath gp = BuildOutlinedTextPath(bc.HumanText, ocrFont, FontStyle.Regular, lo.TotalW * 0.5f, lo.DigitBaselineY, lo.DigitCapH, true, maxTextW)) {
+                string dAttr = GraphicsPathToSvgD(gp);
+                if (!string.IsNullOrEmpty(dAttr))
+                    sb.AppendFormat("    <path d=\"{0}\"/>\n", dAttr);
+            }
+        }
+        sb.AppendLine("  </g>");
+
+        // 3. Outlined Batch No: label (zero missing-font warnings at print shop!)
+        if (lo.HasBatchStrip && !string.IsNullOrWhiteSpace(opt.BatchLabel)) {
+            using (GraphicsPath batchGp = BuildOutlinedTextPath(opt.BatchLabel.Trim(), lblFont, FontStyle.Bold, lo.BatchTextX, lo.BatchBaselineY, lo.BatchCapH, false, lo.BatchMaxW)) {
+                string dAttr = GraphicsPathToSvgD(batchGp);
+                if (!string.IsNullOrEmpty(dAttr))
+                    sb.AppendFormat("  <path id=\"batch-label-outlined\" fill=\"{0}\" d=\"{1}\"/>\n", fgHex, dAttr);
+            }
         }
 
-        if (hasCap) {
-            string escCap = System.Security.SecurityElement.Escape(caption.Trim());
-            sb.AppendFormat(CultureInfo.InvariantCulture,
-                "  <text x=\"{0:0.##}\" y=\"{1:0.##}\" text-anchor=\"middle\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"14\" fill=\"{2}\">{3}</text>\n",
-                totalW / 2f, digitBaselineY + bearer + 22f, fgHex, escCap);
+        if (lo.CapH > 0) {
+            using (GraphicsPath capGp = BuildOutlinedTextPath(caption.Trim(), lblFont, FontStyle.Regular, lo.TotalW * 0.5f, lo.CapY, 4.2f * unit, true, lo.TotalW * 0.92f)) {
+                string dAttr = GraphicsPathToSvgD(capGp);
+                if (!string.IsNullOrEmpty(dAttr))
+                    sb.AppendFormat("  <path id=\"caption-outlined\" fill=\"{0}\" d=\"{1}\"/>\n", fgHex, dAttr);
+            }
         }
         sb.AppendLine("</svg>");
         return sb.ToString();
+    }
+
+    public static string RenderBarcodeSvg(BarcodeResult bc, string fgHex, string bgHex, string caption) {
+        return RenderBarcodeSvg(bc, fgHex, bgHex, caption, new BarcodeRenderOptions());
     }
 }
 "@ -ErrorAction SilentlyContinue
 }
 
 $script:QRState = @{
-    Initialized = $false
-    Ui          = $null
-    RootDir     = $null
-    LastQr      = $null
-    LastBc      = $null
-    LastMode    = "QR"
-    LastPayload = ""
-    LastFgHex   = "#000000"
-    LastBgHex   = "#FFFFFF"
-    LastRounded = $false
-    LastCaption = ""
+    Initialized     = $false
+    Ui              = $null
+    RootDir         = $null
+    LastQr          = $null
+    LastBc          = $null
+    LastMode        = "QR"
+    LastPayload     = ""
+    LastFgHex       = "#000000"
+    LastBgHex       = "#FFFFFF"
+    LastRounded     = $false
+    LastTransparent = $false
+    LastCaption     = ""
+    LastBcOpt       = $null
 }
 
 $script:BarcodeSamples = @{
-    EAN13   = @{ Sample="520123456789";     Hint="EAN-13 (12 ψηφία → αυτόματο 13ο check digit | Σούπερ μάρκετ Ελλάδας 520... & ΕΕ):" }
+    EAN13   = @{ Sample="520600000321";     Hint="EAN-13 (12 ψηφία → αυτόματο 13ο check digit | Σούπερ μάρκετ Ελλάδας 520... & ΕΕ):" }
     EAN8    = @{ Sample="5201234";          Hint="EAN-8 (7 ψηφία → αυτόματο 8ο check digit | Μικρές συσκευασίες, καλλυντικά):" }
     ITF14   = @{ Sample="1520123456789";    Hint="ITF-14 (13 ψηφία → αυτόματο 14ο | Κούτες / Χαρτοκιβώτια χονδρικής με Bearer Bar):" }
     UPCA    = @{ Sample="03600029145";      Hint="UPC-A (11 ψηφία → αυτόματο 12ο | Εξαγωγές ΗΠΑ / Καναδά / Amazon):" }
@@ -1039,6 +1301,49 @@ $script:BarcodeSamples = @{
     ISSN    = @{ Sample="1234-5679";        Hint="ISSN (Περιοδικά / Έντυπα — 7 ή 8 ψηφία, μετατρέπεται σε GS1 977):" }
     CODE128 = @{ Sample="NG-2026-001";      Hint="Code 128 Auto B/C (SKU, Αποθήκη, Courier — αυτόματη συμπίεση 128C για ζυγούς αριθμούς):" }
     CODE39  = @{ Sample="NG-2026";          Hint="Code 39 (Βιομηχανικά / Εξοπλισμός — A-Z, 0-9, -, ., $, /, +, %):" }
+}
+
+function Get-CurrentBarcodeOptions {
+    $ui = $script:QRState.Ui
+    $opt = New-Object NillyQrBarcodeEngineV3+BarcodeRenderOptions
+    if ($ui.CmbBCStyle -and $ui.CmbBCStyle.SelectedItem) {
+        $opt.Style = [string]$ui.CmbBCStyle.SelectedItem.Tag
+    }
+    if ($ui.TxtBCBatchLabel) {
+        $opt.BatchLabel = $ui.TxtBCBatchLabel.Text.Trim()
+    }
+    if ($ui.CmbBCScale -and $ui.CmbBCScale.SelectedItem) {
+        $opt.ScalePercent = [int]$ui.CmbBCScale.SelectedItem.Tag
+    }
+    if ($ui.CmbBCHeight -and $ui.CmbBCHeight.SelectedItem) {
+        $opt.HeightMode = [string]$ui.CmbBCHeight.SelectedItem.Tag
+    }
+    if ($ui.CmbBCBwr -and $ui.CmbBCBwr.SelectedItem) {
+        $opt.BwrMm = [double]::Parse([string]$ui.CmbBCBwr.SelectedItem.Tag, [System.Globalization.CultureInfo]::InvariantCulture)
+    }
+    if ($ui.ChkQRTransparent) {
+        $opt.TransparentBg = [bool]$ui.ChkQRTransparent.IsChecked
+    }
+    return $opt
+}
+
+function Update-BarcodeStyleControls {
+    param([bool]$ApplySmartHeight = $false)
+    $ui = $script:QRState.Ui
+    if (-not $ui.CmbBCStyle -or -not $ui.CmbBCStyle.SelectedItem) { return }
+    $st = [string]$ui.CmbBCStyle.SelectedItem.Tag
+    if ($ui.PanelBCBatchField) {
+        $ui.PanelBCBatchField.Visibility = if ($st -eq "PACKAGING_BATCH") { 'Visible' } else { 'Collapsed' }
+    }
+    if ($ApplySmartHeight -and $ui.CmbBCHeight) {
+        $targetH = if ($st -eq "PACKAGING_BATCH" -or $st -eq "PACKAGING_BOX") { "COMPACT" } else { "STANDARD" }
+        for ($i = 0; $i -lt $ui.CmbBCHeight.Items.Count; $i++) {
+            if ([string]$ui.CmbBCHeight.Items[$i].Tag -eq $targetH) {
+                $ui.CmbBCHeight.SelectedIndex = $i
+                break
+            }
+        }
+    }
 }
 
 function Convert-BitmapToWpfImage {
@@ -1112,6 +1417,8 @@ function Update-QrTemplateFields {
     if ($mode -eq "QR") {
         $ui.PanelQROptions.Visibility = 'Visible'
         $ui.PanelBCOptions.Visibility = 'Collapsed'
+        if ($ui.PanelQRExtras)       { $ui.PanelQRExtras.Visibility       = 'Visible' }
+        if ($ui.PanelBCPrintOptions) { $ui.PanelBCPrintOptions.Visibility = 'Collapsed' }
         $ui.BtnQRSample.Visibility    = 'Collapsed'
         $tpl = $ui.CmbQRTpl.SelectedItem.Tag
         $ui.RowQRExtra1.Visibility = 'Collapsed'
@@ -1128,10 +1435,13 @@ function Update-QrTemplateFields {
     } else {
         $ui.PanelQROptions.Visibility = 'Collapsed'
         $ui.PanelBCOptions.Visibility = 'Visible'
+        if ($ui.PanelQRExtras)       { $ui.PanelQRExtras.Visibility       = 'Collapsed' }
+        if ($ui.PanelBCPrintOptions) { $ui.PanelBCPrintOptions.Visibility = 'Visible' }
         $ui.BtnQRSample.Visibility    = 'Visible'
         $ui.RowQRExtra1.Visibility = 'Collapsed'
         $ui.RowQRExtra2.Visibility = 'Collapsed'
         $ui.RowQRExtra3.Visibility = 'Collapsed'
+        Update-BarcodeStyleControls -ApplySmartHeight $false
         $bfmt = $ui.CmbBCFormat.SelectedItem.Tag
         $meta = $script:BarcodeSamples[$bfmt]
         if ($meta) {
@@ -1155,12 +1465,14 @@ function Invoke-NillyGenerateCode {
     $bgCol = Parse-HexColorSafe $bgHex ([System.Drawing.Color]::White)
     $caption = $ui.TxtQRCaption.Text.Trim()
     $rounded = [bool]$ui.ChkQRRounded.IsChecked
+    $transparentBg = if ($ui.ChkQRTransparent) { [bool]$ui.ChkQRTransparent.IsChecked } else { $false }
 
-    $script:QRState.LastMode    = $mode
-    $script:QRState.LastFgHex   = $fgHex
-    $script:QRState.LastBgHex   = $bgHex
-    $script:QRState.LastRounded = $rounded
-    $script:QRState.LastCaption = $caption
+    $script:QRState.LastMode        = $mode
+    $script:QRState.LastFgHex       = $fgHex
+    $script:QRState.LastBgHex       = $bgHex
+    $script:QRState.LastRounded     = $rounded
+    $script:QRState.LastTransparent = $transparentBg
+    $script:QRState.LastCaption     = $caption
 
     $lumFg = 0.2126 * $fgCol.R + 0.7152 * $fgCol.G + 0.0722 * $fgCol.B
     $lumBg = 0.2126 * $bgCol.R + 0.7152 * $bgCol.G + 0.0722 * $bgCol.B
@@ -1171,27 +1483,35 @@ function Invoke-NillyGenerateCode {
             $payload = Build-QrPayloadFromUi
             if ([string]::IsNullOrWhiteSpace($payload)) { $ui.TxtQRStatus.Text = "Γράψε πρώτα URL ή δεδομένα."; return }
             $ecc = [int]$ui.CmbQREcc.SelectedItem.Tag
-            $qr = [NillyQrBarcodeEngineV2]::EncodeQr($payload, $ecc)
-            $bmp = [NillyQrBarcodeEngineV2]::RenderQrBitmap($qr, 560, $fgCol, $bgCol, $rounded, $caption)
+            $qr = [NillyQrBarcodeEngineV3]::EncodeQr($payload, $ecc)
+            $bmp = [NillyQrBarcodeEngineV3]::RenderQrBitmap($qr, 560, $fgCol, $bgCol, $rounded, $caption, $transparentBg)
             $ui.ImgQRPreview.Source = Convert-BitmapToWpfImage $bmp
             $bmp.Dispose()
 
-            $script:QRState.LastQr = $qr; $script:QRState.LastBc = $null; $script:QRState.LastPayload = $payload
+            $script:QRState.LastQr = $qr; $script:QRState.LastBc = $null; $script:QRState.LastBcOpt = $null; $script:QRState.LastPayload = $payload
             $eccLbl = @('L (7%)','M (15%)','Q (25%)','H (30%)')[$ecc]
             $ui.TxtQRMeta.Text = "QR ISO/IEC 18004  •  Version $($qr.Version) ($($qr.Size)×$($qr.Size))  •  ECC $eccLbl  •  $($qr.ByteCount)B  •  100% Static"
             $ui.TxtQRStatus.Text = "Έτοιμο για iPhone & Android! Εξαγωγή σε Vector SVG (εκτύπωση) ή 300-DPI PNG.$warn"
         } else {
             $bfmt = $ui.CmbBCFormat.SelectedItem.Tag
             $raw  = $ui.TxtQRMain.Text.Trim()
-            $bc   = [NillyQrBarcodeEngineV2]::EncodeBarcode($raw, $bfmt)
-            $bmp  = [NillyQrBarcodeEngineV2]::RenderBarcodeBitmap($bc, 6, $fgCol, $bgCol, $caption)
+            $bc   = [NillyQrBarcodeEngineV3]::EncodeBarcode($raw, $bfmt)
+            $opt  = Get-CurrentBarcodeOptions
+            $bmp  = [NillyQrBarcodeEngineV3]::RenderBarcodeBitmap($bc, 6, $fgCol, $bgCol, $caption, $opt)
             $ui.ImgQRPreview.Source = Convert-BitmapToWpfImage $bmp
             $bmp.Dispose()
 
-            $script:QRState.LastBc = $bc; $script:QRState.LastQr = $null; $script:QRState.LastPayload = $bc.NormalizedText
-            $extra = if ($bc.TopHeader) { "  •  $($bc.TopHeader)" } elseif ($bc.BearerBox) { "  •  GS1 Bearer Box" } else { "" }
-            $ui.TxtQRMeta.Text = "Barcode $($bc.Format)  •  $($bc.NormalizedText)$extra  •  $($bc.Bits.Length) mod  •  ISO Verified"
-            $ui.TxtQRStatus.Text = "Έγκυρο $($bc.Format) ($($bc.NormalizedText))! Έτοιμο για Vector SVG ή 300-DPI PNG.$warn"
+            $script:QRState.LastBc = $bc; $script:QRState.LastQr = $null; $script:QRState.LastBcOpt = $opt; $script:QRState.LastPayload = $bc.NormalizedText
+            $dimsMm = [NillyQrBarcodeEngineV3]::GetPhysicalDimsText($bc, $opt, $caption)
+            $styleLbl = switch ($opt.Style) {
+                "PACKAGING_BATCH" { "Συσκευασία + Batch" }
+                "PACKAGING_BOX"   { "Συσκευασία Πλαίσιο" }
+                "FLAT"            { "Επίπεδες Ράβδοι" }
+                default           { "Κλασικό GS1" }
+            }
+            $bwrLbl = if ($opt.BwrMm -gt 0) { "  •  BWR $($opt.BwrMm)mm" } else { "" }
+            $ui.TxtQRMeta.Text = "$($bc.Format)  •  $($bc.NormalizedText)  •  $dimsMm ($($opt.ScalePercent)%)  •  $styleLbl$bwrLbl"
+            $ui.TxtQRStatus.Text = "Έγκυρο $($bc.Format) ($($bc.NormalizedText)) — $dimsMm! Outlined Vector SVG (0 font dependencies) & 300-DPI PNG.$warn"
         }
     } catch {
         $ui.TxtQRStatus.Text = "Προσοχή: $($_.Exception.Message)"
@@ -1225,14 +1545,20 @@ function Save-CurrentClientCode {
         } catch {}
     }
     $typeTag = if ($script:QRState.LastMode -eq "QR") { "QR" } else { $ui.CmbBCFormat.SelectedItem.Tag }
+    $bcOpt = $script:QRState.LastBcOpt
     $list.Insert(0, [PSCustomObject]@{
-        Client  = $label
-        Type    = $typeTag
-        Payload = $script:QRState.LastPayload
-        Caption = $script:QRState.LastCaption
-        Fg      = $script:QRState.LastFgHex
-        Bg      = $script:QRState.LastBgHex
-        Date    = (Get-Date -Format "yyyy-MM-dd HH:mm")
+        Client     = $label
+        Type       = $typeTag
+        Payload    = $script:QRState.LastPayload
+        Caption    = $script:QRState.LastCaption
+        Fg         = $script:QRState.LastFgHex
+        Bg         = $script:QRState.LastBgHex
+        BcStyle    = if ($bcOpt) { $bcOpt.Style } else { "" }
+        BatchLabel = if ($bcOpt) { $bcOpt.BatchLabel } else { "" }
+        ScalePct   = if ($bcOpt) { $bcOpt.ScalePercent } else { 100 }
+        HeightMode = if ($bcOpt) { $bcOpt.HeightMode } else { "STANDARD" }
+        BwrMm      = if ($bcOpt) { $bcOpt.BwrMm } else { 0.0 }
+        Date       = (Get-Date -Format "yyyy-MM-dd HH:mm")
     })
     [System.IO.File]::WriteAllText($dbPath, (ConvertTo-Json -InputObject @($list) -Depth 4), [System.Text.UTF8Encoding]::new($false))
     Load-SavedClientCodes
@@ -1254,6 +1580,16 @@ function Initialize-QrBarcodeTool {
     $UiMap.CmbQRMode.Add_SelectionChanged({ Update-QrTemplateFields -FillSampleIfSwitching $true; Invoke-NillyGenerateCode })
     $UiMap.CmbQRTpl.Add_SelectionChanged({ Update-QrTemplateFields -FillSampleIfSwitching $false })
     $UiMap.CmbBCFormat.Add_SelectionChanged({ Update-QrTemplateFields -FillSampleIfSwitching $true; Invoke-NillyGenerateCode })
+    if ($UiMap.CmbBCStyle) {
+        $UiMap.CmbBCStyle.Add_SelectionChanged({ Update-BarcodeStyleControls -ApplySmartHeight $true; Invoke-NillyGenerateCode })
+    }
+    if ($UiMap.CmbBCScale)  { $UiMap.CmbBCScale.Add_SelectionChanged({ Invoke-NillyGenerateCode }) }
+    if ($UiMap.CmbBCHeight) { $UiMap.CmbBCHeight.Add_SelectionChanged({ Invoke-NillyGenerateCode }) }
+    if ($UiMap.CmbBCBwr)    { $UiMap.CmbBCBwr.Add_SelectionChanged({ Invoke-NillyGenerateCode }) }
+    if ($UiMap.ChkQRTransparent) {
+        $UiMap.ChkQRTransparent.Add_Checked({ Invoke-NillyGenerateCode })
+        $UiMap.ChkQRTransparent.Add_Unchecked({ Invoke-NillyGenerateCode })
+    }
     $UiMap.BtnQRGenerate.Add_Click({ Invoke-NillyGenerateCode })
     $UiMap.BtnQRSample.Add_Click({
         $bfmt = $script:QRState.Ui.CmbBCFormat.SelectedItem.Tag
@@ -1270,9 +1606,9 @@ function Initialize-QrBarcodeTool {
         $dlg.FileName = if ($script:QRState.LastMode -eq "QR") { "nilly-qrcode.svg" } else { "nilly-barcode-$($script:QRState.LastBc.Format)-$($script:QRState.LastBc.NormalizedText).svg" }
         if ($dlg.ShowDialog() -eq $true) {
             $svg = if ($script:QRState.LastMode -eq "QR") {
-                [NillyQrBarcodeEngineV2]::RenderQrSvg($script:QRState.LastQr, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastRounded, $script:QRState.LastCaption)
+                [NillyQrBarcodeEngineV3]::RenderQrSvg($script:QRState.LastQr, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastRounded, $script:QRState.LastCaption, $script:QRState.LastTransparent)
             } else {
-                [NillyQrBarcodeEngineV2]::RenderBarcodeSvg($script:QRState.LastBc, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastCaption)
+                [NillyQrBarcodeEngineV3]::RenderBarcodeSvg($script:QRState.LastBc, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
             }
             [System.IO.File]::WriteAllText($dlg.FileName, $svg, [System.Text.UTF8Encoding]::new($false))
             $script:QRState.Ui.TxtQRStatus.Text = "Αποθηκεύτηκε Vector SVG: $($dlg.FileName)"
@@ -1288,9 +1624,9 @@ function Initialize-QrBarcodeTool {
             $fgCol = Parse-HexColorSafe $script:QRState.LastFgHex ([System.Drawing.Color]::Black)
             $bgCol = Parse-HexColorSafe $script:QRState.LastBgHex ([System.Drawing.Color]::White)
             $bmp = if ($script:QRState.LastMode -eq "QR") {
-                [NillyQrBarcodeEngineV2]::RenderQrBitmap($script:QRState.LastQr, 2048, $fgCol, $bgCol, $script:QRState.LastRounded, $script:QRState.LastCaption)
+                [NillyQrBarcodeEngineV3]::RenderQrBitmap($script:QRState.LastQr, 2048, $fgCol, $bgCol, $script:QRState.LastRounded, $script:QRState.LastCaption, $script:QRState.LastTransparent)
             } else {
-                [NillyQrBarcodeEngineV2]::RenderBarcodeBitmap($script:QRState.LastBc, 10, $fgCol, $bgCol, $script:QRState.LastCaption)
+                [NillyQrBarcodeEngineV3]::RenderBarcodeBitmap($script:QRState.LastBc, 12, $fgCol, $bgCol, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
             }
             $bmp.SetResolution(300, 300)
             $bmp.Save($dlg.FileName, [System.Drawing.Imaging.ImageFormat]::Png)
@@ -1305,9 +1641,9 @@ function Initialize-QrBarcodeTool {
             $fgCol = Parse-HexColorSafe $script:QRState.LastFgHex ([System.Drawing.Color]::Black)
             $bgCol = Parse-HexColorSafe $script:QRState.LastBgHex ([System.Drawing.Color]::White)
             $bmp = if ($script:QRState.LastMode -eq "QR") {
-                [NillyQrBarcodeEngineV2]::RenderQrBitmap($script:QRState.LastQr, 1024, $fgCol, $bgCol, $script:QRState.LastRounded, $script:QRState.LastCaption)
+                [NillyQrBarcodeEngineV3]::RenderQrBitmap($script:QRState.LastQr, 1024, $fgCol, $bgCol, $script:QRState.LastRounded, $script:QRState.LastCaption, $script:QRState.LastTransparent)
             } else {
-                [NillyQrBarcodeEngineV2]::RenderBarcodeBitmap($script:QRState.LastBc, 6, $fgCol, $bgCol, $script:QRState.LastCaption)
+                [NillyQrBarcodeEngineV3]::RenderBarcodeBitmap($script:QRState.LastBc, 8, $fgCol, $bgCol, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
             }
             $img = Convert-BitmapToWpfImage $bmp
             $bmp.Dispose()
@@ -1317,6 +1653,23 @@ function Initialize-QrBarcodeTool {
             $script:QRState.Ui.TxtQRStatus.Text = "Σφάλμα αντιγραφής εικόνας: $($_.Exception.Message)"
         }
     })
+
+    if ($UiMap.BtnQRCopySvg) {
+        $UiMap.BtnQRCopySvg.Add_Click({
+            if (-not $script:QRState.LastQr -and -not $script:QRState.LastBc) { Invoke-NillyGenerateCode }
+            try {
+                $svg = if ($script:QRState.LastMode -eq "QR") {
+                    [NillyQrBarcodeEngineV3]::RenderQrSvg($script:QRState.LastQr, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastRounded, $script:QRState.LastCaption, $script:QRState.LastTransparent)
+                } else {
+                    [NillyQrBarcodeEngineV3]::RenderBarcodeSvg($script:QRState.LastBc, $script:QRState.LastFgHex, $script:QRState.LastBgHex, $script:QRState.LastCaption, $script:QRState.LastBcOpt)
+                }
+                [System.Windows.Clipboard]::SetText($svg)
+                $script:QRState.Ui.TxtQRStatus.Text = "Το Vector SVG αντιγράφηκε στο Clipboard (Ctrl+V σε Affinity Designer, Figma, Inkscape)!"
+            } catch {
+                $script:QRState.Ui.TxtQRStatus.Text = "Σφάλμα αντιγραφής SVG: $($_.Exception.Message)"
+            }
+        })
+    }
 
     $UiMap.BtnQRSaveClient.Add_Click({ Save-CurrentClientCode })
     $UiMap.ListQRSaved.Add_MouseDoubleClick({
@@ -1332,6 +1685,24 @@ function Initialize-QrBarcodeTool {
                 if ($script:QRState.Ui.CmbBCFormat.Items[$i].Tag -eq $sel.Type) { $idx = $i; break }
             }
             $script:QRState.Ui.CmbBCFormat.SelectedIndex = $idx
+            if ($sel.BcStyle -and $script:QRState.Ui.CmbBCStyle) {
+                for ($i = 0; $i -lt $script:QRState.Ui.CmbBCStyle.Items.Count; $i++) {
+                    if ([string]$script:QRState.Ui.CmbBCStyle.Items[$i].Tag -eq $sel.BcStyle) { $script:QRState.Ui.CmbBCStyle.SelectedIndex = $i; break }
+                }
+            }
+            if ($null -ne $sel.BatchLabel -and $script:QRState.Ui.TxtBCBatchLabel) {
+                $script:QRState.Ui.TxtBCBatchLabel.Text = [string]$sel.BatchLabel
+            }
+            if ($sel.ScalePct -and $script:QRState.Ui.CmbBCScale) {
+                for ($i = 0; $i -lt $script:QRState.Ui.CmbBCScale.Items.Count; $i++) {
+                    if ([int]$script:QRState.Ui.CmbBCScale.Items[$i].Tag -eq [int]$sel.ScalePct) { $script:QRState.Ui.CmbBCScale.SelectedIndex = $i; break }
+                }
+            }
+            if ($sel.HeightMode -and $script:QRState.Ui.CmbBCHeight) {
+                for ($i = 0; $i -lt $script:QRState.Ui.CmbBCHeight.Items.Count; $i++) {
+                    if ([string]$script:QRState.Ui.CmbBCHeight.Items[$i].Tag -eq $sel.HeightMode) { $script:QRState.Ui.CmbBCHeight.SelectedIndex = $i; break }
+                }
+            }
         }
         Update-QrTemplateFields -FillSampleIfSwitching $false
         $script:QRState.Ui.TxtQRMain.Text = $sel.Payload

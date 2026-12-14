@@ -22,7 +22,7 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$AppVersion = "4.6.6"
+$AppVersion = "4.6.7"
 $AppAuthor  = "created by Nilly graphics (Sotiris Christos)"
 $AppWebsite = "https://nillygraphics.com/"
 $AppRepoApi = "https://api.github.com/repos/nillynp/nilly-pc-manager-tools/releases/latest"
@@ -1633,7 +1633,8 @@ if (-not $TestOnly) {
                                     </StackPanel>
                                 </Grid>
 
-                                <DockPanel Margin="0,2,0,0">
+                                <!-- QR-only extras (hidden in Barcode mode) -->
+                                <DockPanel x:Name="PanelQRExtras" Margin="0,2,0,0">
                                     <CheckBox x:Name="ChkQRRounded" Content="Rounded Dots" DockPanel.Dock="Right" FontSize="12" Margin="10,0,0,0" /><StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
                                         <TextBlock Text="Διόρθωση (ECC):" FontSize="11.5" Foreground="#8B919A" VerticalAlignment="Center" Margin="0,0,6,0" TextWrapping="Wrap" />
                                         <ComboBox x:Name="CmbQREcc" SelectedIndex="2" Width="105" FontSize="11.5" Padding="5,4">
@@ -1643,23 +1644,86 @@ if (-not $TestOnly) {
                                             <ComboBoxItem Content="H (30% Max)" Tag="3" />
                                         </ComboBox>
                                     </StackPanel>
-                                    
                                 </DockPanel>
+
+                                <!-- Barcode Packaging & Print Options (shown in Barcode mode) -->
+                                <StackPanel x:Name="PanelBCPrintOptions" Visibility="Collapsed" Margin="0,2,0,0">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.35*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="0.95*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Στυλ Ετικέτας / Συσκευασίας:" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
+                                            <ComboBox x:Name="CmbBCStyle" SelectedIndex="0" FontSize="12" Padding="6,5">
+                                                <ComboBoxItem Content="Συσκευασία · Πλαίσιο + Batch No:" Tag="PACKAGING_BATCH" />
+                                                <ComboBoxItem Content="Συσκευασία · Πλαίσιο (χωρίς Batch)" Tag="PACKAGING_BOX" />
+                                                <ComboBoxItem Content="Επίπεδες ράβδοι (χωρίς πλαίσιο)" Tag="FLAT" />
+                                                <ComboBoxItem Content="Κλασικό GS1 (με guard bars)" Tag="CLASSIC" />
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel x:Name="PanelBCBatchField" Grid.Column="2">
+                                            <TextBlock Text="Κείμενο κάτω ζώνης (Batch/LOT):" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
+                                            <TextBox x:Name="TxtBCBatchLabel" Text="Batch No:" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" FontSize="12" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Κλίμακα GS1 (mm):" FontSize="10.5" Foreground="#8B919A" Margin="0,0,0,3" />
+                                            <ComboBox x:Name="CmbBCScale" SelectedIndex="1" FontSize="11.5" Padding="5,4">
+                                                <ComboBoxItem Content="80% (SC0 · Μικρό)" Tag="80" />
+                                                <ComboBoxItem Content="100% (SC2 · Τυπικό)" Tag="100" />
+                                                <ComboBoxItem Content="120% (SC4 · Δοχεία)" Tag="120" />
+                                                <ComboBoxItem Content="150% (SC6 · Μεγάλο)" Tag="150" />
+                                                <ComboBoxItem Content="200% (SC9 · Κούτες)" Tag="200" />
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Ύψος Ράβδων:" FontSize="10.5" Foreground="#8B919A" Margin="0,0,0,3" />
+                                            <ComboBox x:Name="CmbBCHeight" SelectedIndex="0" FontSize="11.5" Padding="5,4">
+                                                <ComboBoxItem Content="Συμπαγές (Ετικέτα)" Tag="COMPACT" />
+                                                <ComboBoxItem Content="Κανονικό GS1" Tag="STANDARD" />
+                                                <ComboBoxItem Content="Ψηλό" Tag="TALL" />
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="BWR (Μελάνι):" FontSize="10.5" Foreground="#8B919A" Margin="0,0,0,3" />
+                                            <ComboBox x:Name="CmbBCBwr" SelectedIndex="0" FontSize="11.5" Padding="5,4">
+                                                <ComboBoxItem Content="0.00 mm (Ψηφιακή)" Tag="0.00" />
+                                                <ComboBoxItem Content="0.02 mm (Offset)" Tag="0.02" />
+                                                <ComboBoxItem Content="0.04 mm (Flexo)" Tag="0.04" />
+                                            </ComboBox>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+
+                                <CheckBox x:Name="ChkQRTransparent" Content="Διαφανές φόντο (χωρίς λευκό φόντο έξω από το πλαίσιο)" FontSize="11.5" Foreground="#9EA4AE" Margin="0,8,0,0" />
                             </StackPanel>
                         </Border>
 
                         <!-- RIGHT: Live Preview & Export Buttons -->
                         <Border Grid.Column="2" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14">
                             <StackPanel>
-                                <Border Background="#FFFFFF" CornerRadius="8" Padding="10" Height="225" Margin="0,0,0,10">
+                                <Border Background="#E4E7EC" CornerRadius="8" Padding="12" Height="225" Margin="0,0,0,10">
                                     <Image x:Name="ImgQRPreview" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                                 </Border>
                                 <TextBlock x:Name="TxtQRMeta" Text="..." FontSize="10.5" Foreground="#8B919A" TextWrapping="Wrap" Margin="0,0,0,10" TextAlignment="Center" />
-                                <UniformGrid Columns="2" Margin="-3,0,-3,6">
+                                <UniformGrid Columns="2" Margin="-3,0,-3,4">
                                     <Button x:Name="BtnQRSaveSvg" Content="Εξαγωγή SVG" Style="{StaticResource EmeraldButton}" Margin="3" Padding="8,8" FontSize="12" />
                                     <Button x:Name="BtnQRSavePng" Content="Εξαγωγή PNG" Style="{StaticResource PrimaryButton}" Margin="3" Padding="8,8" FontSize="12" />
                                 </UniformGrid>
-                                <Button x:Name="BtnQRCopyImg" Content="Αντιγραφή Εικόνας (Clipboard)" Style="{StaticResource SecondaryButton}" Padding="10,7" FontSize="12" />
+                                <UniformGrid Columns="2" Margin="-3,0,-3,0">
+                                    <Button x:Name="BtnQRCopySvg" Content="Αντιγραφή SVG" Style="{StaticResource SecondaryButton}" Margin="3" Padding="8,7" FontSize="11.5" />
+                                    <Button x:Name="BtnQRCopyImg" Content="Αντιγραφή Εικόνας" Style="{StaticResource SecondaryButton}" Margin="3" Padding="8,7" FontSize="11.5" />
+                                </UniformGrid>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -2824,9 +2888,10 @@ $ctrlNames = @(
     'BtnCopyHex','BtnCopyRgb','BtnCopyHsl','BtnCopyCmyk','BtnCopyCss',
     'PanelCPShades','PanelCPHistory','BtnCPClearHist','TxtCPStatus',
     'BtnQRGenerate','BtnQRSample','CmbQRMode','PanelQROptions','PanelBCOptions','CmbQRTpl','CmbBCFormat',
+    'PanelQRExtras','PanelBCPrintOptions','CmbBCStyle','PanelBCBatchField','TxtBCBatchLabel','CmbBCScale','CmbBCHeight','CmbBCBwr','ChkQRTransparent',
     'LblQRMain','TxtQRMain','RowQRExtra1','LblQRExtra1','TxtQRExtra1','RowQRExtra2','LblQRExtra2','TxtQRExtra2','RowQRExtra3','LblQRExtra3','TxtQRExtra3',
     'TxtQRCaption','TxtQRFg','TxtQRBg','CmbQREcc','ChkQRRounded',
-    'ImgQRPreview','TxtQRMeta','BtnQRSaveSvg','BtnQRSavePng','BtnQRCopyImg',
+    'ImgQRPreview','TxtQRMeta','BtnQRSaveSvg','BtnQRSavePng','BtnQRCopySvg','BtnQRCopyImg',
     'TxtQRClientName','BtnQRSaveClient','ListQRSaved','TxtQRStatus',
     'BtnIRRun','ZoneIRDrop','BtnIRBrowse','BtnIRClear','CmbIRPreset','TxtIRCustomPx','CmbIRFormat','SliderIRQuality','LblIRQuality','ListIRFiles','BtnIROpenOut','TxtIRStatus',
     'BtnBRUndo','BtnBRApply','ZoneBRDrop','BtnBRBrowse','BtnBRClear','TxtBRFind','TxtBRReplace','TxtBRPrefix','TxtBRSuffix','ChkBRSeoSlug','ChkBRNumbering','ListBRPreview','TxtBRStatus',
@@ -3768,8 +3833,9 @@ if ($TestOnly) {
     $ui.BtnCopyCmyk.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
     Open-QrBarcodePage
     $ui.CmbQRMode.SelectedIndex = 1
-    $ui.CmbBCFormat.SelectedIndex = 2 # ITF-14
-    $ui.TxtQRMain.Text = "1520123456789"
+    $ui.CmbBCFormat.SelectedIndex = 0 # EAN-13 Packaging + Batch No:
+    $ui.CmbBCStyle.SelectedIndex = 0
+    $ui.TxtQRMain.Text = "5206000003217"
     $ui.BtnQRGenerate.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
     $bcMeta = $ui.TxtQRMeta.Text
     $ui.CmbQRMode.SelectedIndex = 0
