@@ -4,7 +4,7 @@
     0 MB background RAM | 15 Modular QuickTools + Ultra-Light Win32 Keyboard Chatter Blocker
 
 .DESCRIPTION
-    created by Nilly graphics (Sotiris Christos)
+    created by Nilly graphics
     https://nillygraphics.com/
 
     Modular Architecture (15 lazy-loaded modules under .\tools\ — 0 KB RAM until clicked!):
@@ -17,13 +17,14 @@
 #>
 
 param(
+    [switch]$LightGuest,
     [switch]$TestOnly,
     [string]$StartPage = "Home"
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$AppVersion = "4.7.1"
-$AppAuthor  = "created by Nilly graphics (Sotiris Christos)"
+$AppVersion = "4.8.0"
+$AppAuthor  = "created by Nilly graphics"
 $AppWebsite = "https://nillygraphics.com/"
 $AppRepoApi = "https://api.github.com/repos/nillynp/nilly-pc-manager-tools/releases/latest"
 $AppRelUrl  = "https://github.com/nillynp/nilly-pc-manager-tools/releases/latest"
@@ -183,7 +184,7 @@ public static class NillyNative {
 [void][NillyNative]::SetProcessDPIAware()
 try { [void][NillyNative]::SetCurrentProcessExplicitAppUserModelID("NillyGraphics.PCManagerLite") } catch {}
 
-$script:WindowTitle = "Nilly PC Manager & Tools v$AppVersion — $AppAuthor"
+$script:WindowTitle = "Nilly PC Manager   ·   v$AppVersion"
 $script:SingleInstanceMutex = $null
 if (-not $TestOnly) {
     $createdNew = $false
@@ -194,8 +195,19 @@ if (-not $TestOnly) {
     }
 }
 
-[xml]$xaml = @"
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Nilly PC Manager &amp; Tools v$AppVersion — created by Nilly graphics (Sotiris Christos)" Height="700" Width="920" MinHeight="580" MinWidth="740" WindowStartupLocation="CenterScreen" Background="#1D1F20" Foreground="#F2F4F7" FontFamily="Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
+$accountDll = Join-Path $PSScriptRoot "PCAccount.dll"
+if(Test-Path -LiteralPath $accountDll) {Add-Type -Path $accountDll -ErrorAction Stop} else {
+    $cs = @('AccountScope.cs','SharedAccount.cs','PCProfile.cs') | ForEach-Object {Join-Path "$PSScriptRoot\desktop" $_}
+    Add-Type -Path $cs -ReferencedAssemblies System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Security.dll -ErrorAction Stop
+}
+$script:session = [NillyPC.PCProfile]::new()
+$script:light = if ($script:session.Member) { !$script:session.Dark } else { [bool]$LightGuest }
+if ($script:light -and !$script:session.Member) {$script:session.ChangeTheme()}
+$script:relaunch = $false
+$script:storageLabel = if ($script:session.Member) {"Συνδεδεμένος   ·   Αποθήκευση σε αυτόν τον υπολογιστή, μόνο στο προφίλ σου."} else {"Επισκέπτης   ·   Οι σημειώσεις και οι κωδικοί QR διατηρούνται μέχρι να κλείσεις την εφαρμογή."}
+
+$xamlText = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Nilly PC Manager &amp; Tools v$AppVersion — created by Nilly graphics" Height="790" Width="1110" MinHeight="580" MinWidth="740" WindowStartupLocation="CenterScreen" Background="#141519" Foreground="#F2F4F7" FontFamily="Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
 
     <Window.Resources>
         <SolidColorBrush x:Key="ControlHover" Color="#323538" />
@@ -226,7 +238,7 @@ if (-not $TestOnly) {
         </Style>
         <Style TargetType="Button" BasedOn="{StaticResource SuiteButton}" />
         <Style TargetType="ToolTip">
-            <Setter Property="Background" Value="#222426" />
+            <Setter Property="Background" Value="#1E2027" />
             <Setter Property="Foreground" Value="#F2F4F7" />
             <Setter Property="BorderBrush" Value="#3A3E42" />
             <Setter Property="Padding" Value="8,4" />
@@ -254,7 +266,7 @@ if (-not $TestOnly) {
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="Tag" Value="Active">
-                                <Setter TargetName="bd" Property="Background" Value="#27292B" />
+                                <Setter TargetName="bd" Property="Background" Value="#252831" />
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#36393D" />
                                 <Setter TargetName="rail" Property="Background" Value="#FC961F" />
                                 <Setter Property="Foreground" Value="#F2F4F7" />
@@ -278,7 +290,7 @@ if (-not $TestOnly) {
             <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
             <Setter Property="Width" Value="32" />
             <Setter Property="Height" Value="32" />
-            <Setter Property="Background" Value="#27292B" />
+            <Setter Property="Background" Value="#252831" />
             <Setter Property="Foreground" Value="#9AA0A8" />
             <Setter Property="BorderBrush" Value="#36393D" />
             <Setter Property="BorderThickness" Value="1" />
@@ -333,7 +345,7 @@ if (-not $TestOnly) {
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="bd" Property="Background" Value="#2F3236" />
-                                <Setter Property="Foreground" Value="#6C727A" />
+                                <Setter Property="Foreground" Value="#95A0B4" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -376,7 +388,7 @@ if (-not $TestOnly) {
 
         <!-- Ariakit Secondary Hairline Button -->
         <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource SuiteButton}">
-            <Setter Property="Background" Value="#27292B" />
+            <Setter Property="Background" Value="#252831" />
             <Setter Property="Foreground" Value="#E5E7EB" />
             <Setter Property="BorderBrush" Value="#36393D" />
             <Setter Property="FontSize" Value="12.5" />
@@ -436,9 +448,9 @@ if (-not $TestOnly) {
 
         <!-- Subtle Ariakit Interactive Card Button -->
         <Style x:Key="CardButton" TargetType="Button" BasedOn="{StaticResource SuiteButton}">
-            <Setter Property="Background" Value="#222426" />
+            <Setter Property="Background" Value="#1E2027" />
             <Setter Property="Foreground" Value="#F2F4F7" />
-            <Setter Property="BorderBrush" Value="#323539" />
+            <Setter Property="BorderBrush" Value="#343945" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Top" />
             <Setter Property="Padding" Value="13,12" />
@@ -488,7 +500,7 @@ if (-not $TestOnly) {
 
         <!-- Clean Ariakit Dark Input Style -->
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#181A1B" />
+            <Setter Property="Background" Value="#181A20" />
             <Setter Property="Foreground" Value="#F2F4F7" />
             <Setter Property="CaretBrush" Value="#FC961F" />
             <Setter Property="SelectionBrush" Value="#FC961F" />
@@ -520,7 +532,7 @@ if (-not $TestOnly) {
 
         <!-- Clean Ariakit Rounded ProgressBar -->
         <Style TargetType="ProgressBar">
-            <Setter Property="Background" Value="#2C2F33" />
+            <Setter Property="Background" Value="#343945" />
             <Setter Property="Foreground" Value="#FC961F" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Height" Value="5" />
@@ -547,7 +559,7 @@ if (-not $TestOnly) {
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border x:Name="box" Width="16" Height="16" CornerRadius="4" Background="#181A1B" BorderBrush="#484C52" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                            <Border x:Name="box" Width="16" Height="16" CornerRadius="4" Background="#181A20" BorderBrush="#484C52" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,8,0">
                                 <Path x:Name="chk" Data="M 3 8 L 6.2 11.2 L 12.2 4.5" Stroke="#161819" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed" />
                             </Border>
                             <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True" />
@@ -571,13 +583,13 @@ if (-not $TestOnly) {
         </Style>
 
         <Style TargetType="GridViewColumnHeader">
-            <Setter Property="Background" Value="#1D1F20" />
+            <Setter Property="Background" Value="#141519" />
             <Setter Property="Foreground" Value="#9AA0A8" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="FontSize" Value="11.5" />
             <Setter Property="Padding" Value="10,7" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="BorderBrush" Value="#323539" />
+            <Setter Property="BorderBrush" Value="#343945" />
             <Setter Property="BorderThickness" Value="0,0,1,1" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -600,7 +612,7 @@ if (-not $TestOnly) {
                     <Setter Property="Foreground" Value="#F2F4F7" />
                 </Trigger>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#27292B" />
+                    <Setter Property="Background" Value="#252831" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -619,7 +631,7 @@ if (-not $TestOnly) {
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#2C2F33" />
+                                <Setter TargetName="bd" Property="Background" Value="#343945" />
                                 <Setter Property="Foreground" Value="#F2F4F7" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
@@ -633,7 +645,7 @@ if (-not $TestOnly) {
         </Style>
 
         <Style TargetType="ComboBox">
-            <Setter Property="Background" Value="#181A1B" />
+            <Setter Property="Background" Value="#181A20" />
             <Setter Property="Foreground" Value="#F2F4F7" />
             <Setter Property="BorderBrush" Value="#36393D" />
             <Setter Property="BorderThickness" Value="1" />
@@ -646,7 +658,7 @@ if (-not $TestOnly) {
                             <ToggleButton x:Name="ToggleButton" Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
-                                        <Border x:Name="tbBd" Background="#181A1B" BorderBrush="#36393D" BorderThickness="1" CornerRadius="6">
+                                        <Border x:Name="tbBd" Background="#181A20" BorderBrush="#36393D" BorderThickness="1" CornerRadius="6">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
@@ -658,7 +670,7 @@ if (-not $TestOnly) {
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="tbBd" Property="BorderBrush" Value="#4B5056" />
-                                                <Setter TargetName="tbBd" Property="Background" Value="#222426" />
+                                                <Setter TargetName="tbBd" Property="Background" Value="#1E2027" />
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -692,7 +704,7 @@ if (-not $TestOnly) {
                                     <Thumb>
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Border x:Name="th" Background="#323539" CornerRadius="3.5" Margin="1,2" />
+                                                <Border x:Name="th" Background="#343945" CornerRadius="3.5" Margin="1,2" />
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
                                                         <Setter TargetName="th" Property="Background" Value="#52575E" />
@@ -722,7 +734,7 @@ if (-not $TestOnly) {
                                             <Thumb>
                                                 <Thumb.Template>
                                                     <ControlTemplate TargetType="Thumb">
-                                                        <Border x:Name="th" Background="#323539" CornerRadius="3.5" Margin="2,1" />
+                                                        <Border x:Name="th" Background="#343945" CornerRadius="3.5" Margin="2,1" />
                                                         <ControlTemplate.Triggers>
                                                             <Trigger Property="IsMouseOver" Value="True">
                                                                 <Setter TargetName="th" Property="Background" Value="#52575E" />
@@ -742,6 +754,44 @@ if (-not $TestOnly) {
         </Style>
     </Window.Resources>
 
+    <DockPanel Background="#141519">
+      <Border DockPanel.Dock="Bottom" Background="#1E2027" Padding="15,8" BorderThickness="0,1,0,0" BorderBrush="#343945"><TextBlock x:Name="PcFooter" Foreground="#A6B1C4" FontSize="11.5" HorizontalAlignment="Center" Text="$script:storageLabel" TextWrapping="Wrap"/></Border><Border DockPanel.Dock="Top" Background="#1E2027" Height="60" BorderBrush="#383E4A" BorderThickness="0,0,0,1" Padding="18,0">
+        <Grid>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Viewbox Width="25" Height="25"><Grid Width="30" Height="30">
+<Rectangle RadiusX="7" RadiusY="7" Stroke="#FC961F" StrokeThickness="2" Fill="#17191F" Margin="1"/>
+<Path Stroke="#59DAF0" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeThickness="2.4" Data="M 7,20 A 9,9 0 1 1 23,20"/>
+<Path Stroke="#BEF150" StrokeThickness="2" StrokeEndLineCap="Round" Data="M 15,16 L 21,11"/>
+<Ellipse Height="4.5" Width="4.5" Fill="#BEF150" Margin="0,2,0,0"/></Grid></Viewbox>
+            <TextBlock Text="Nilly PC Manager" FontSize="17" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="12,0"/>
+            <Border CornerRadius="6" Background="#191B21" VerticalAlignment="Center" Padding="8,4"><TextBlock Text="v$AppVersion" FontSize="11" Foreground="#A6B1C4"/></Border>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <Button x:Name="SwitchTheme" Style="{StaticResource SecondaryButton}" Height="37" Width="40" Padding="0" Margin="0,0,14,0" ToolTip="Αλλαγή θέματος" AutomationProperties.Name="Αλλαγή θέματος">
+              <TextBlock x:Name="ThemeIcon" FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE706;"/>
+            </Button>
+            <Button x:Name="SuiteAccount" Background="Transparent" BorderThickness="0" Height="39" Padding="4,0" Cursor="Hand" ToolTip="Λογαριασμός Nilly Graphics" AutomationProperties.Name="Λογαριασμός Nilly Graphics">
+              <Button.Template><ControlTemplate TargetType="Button"><Border x:Name="Tile" CornerRadius="10" Background="Transparent" Padding="5,0"><ContentPresenter VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#30FC961F"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template><StackPanel Orientation="Horizontal">
+                <Viewbox Width="32" Height="32"><Grid Width="26" Height="26">
+                  <Ellipse Stroke="#A6B1C4" StrokeThickness="0.9"/>
+                  <Path Stroke="#C6CCD4" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 9.5,9.5 A 3.5,3.5 0 1 1 16.5,9.5 A 3.5,3.5 0 1 1 9.5,9.5 M 6.5,19 C 7,12.8 19,12.8 19.5,19"/>
+                </Grid></Viewbox>
+                <TextBlock Visibility="Collapsed" x:Name="SuiteStatus" VerticalAlignment="Center" Margin="9,0,11,0" Text="Επισκέπτης" FontWeight="SemiBold"/>
+                <Path Margin="6,0,0,0" VerticalAlignment="Center" Stroke="#A6B1C4" StrokeThickness="1.6" Data="M 0 0 L 4 4 L 8 0"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <Popup x:Name="SuitePopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" VerticalOffset="8" PlacementTarget="{Binding ElementName=SuiteAccount}">
+            <Border Background="#252831" BorderBrush="#4B5567" BorderThickness="1" CornerRadius="14" Padding="16" Width="290" TextElement.FontFamily="Segoe UI">
+              <StackPanel>
+                <TextBlock Text="Nilly Graphics" Foreground="#F2F4F7" FontWeight="SemiBold" FontSize="15"/>
+                <TextBlock TextWrapping="Wrap" x:Name="SuiteHint" Foreground="#BCC5D4" Margin="0,8,0,14" FontSize="13"/>
+                <Button x:Name="OpenAccount" Style="{StaticResource PrimaryButton}" Content="Σύνδεση ή εγγραφή" Height="38"/>
+              </StackPanel>
+            </Border>
+          </Popup>
+        </Grid>
+      </Border>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="ColSidebar" Width="222" />
@@ -749,37 +799,37 @@ if (-not $TestOnly) {
         </Grid.ColumnDefinitions>
 
         <!-- SIDEBAR (Authentic Ariakit Minimal Navigation) -->
-        <Border Grid.Column="0" Background="#181A1B" BorderBrush="#2C2F33" BorderThickness="0,0,1,0">
+        <Border Grid.Column="0" Background="#181A20" BorderBrush="#343945" BorderThickness="0,0,1,0">
             <DockPanel LastChildFill="True">
-                <!-- Compact App Brand Header -->
-                <Border DockPanel.Dock="Top" BorderBrush="#26292C" BorderThickness="0,0,0,1" Padding="14,14,14,12">
-                    <StackPanel>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="PC Manager" FontSize="14.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <Border Grid.Column="1" Background="#27292B" BorderBrush="#36393D" BorderThickness="1" CornerRadius="5" Padding="6,1.5" VerticalAlignment="Center">
-                                <TextBlock Text="v$AppVersion" FontSize="10" FontWeight="SemiBold" Foreground="#FC961F" FontFamily="Consolas" />
-                            </Border>
-                        </Grid>
-                        <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
-                            <Ellipse Width="6" Height="6" Fill="#4ADE80" VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <TextBlock Text="0 MB background RAM" FontSize="10.8" Foreground="#6C727A" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
                 <!-- Sleek Single-Piece Compact Footer (frees ~140px for Design & SEO nav!) -->
-                <Border DockPanel.Dock="Bottom" BorderBrush="#26292C" BorderThickness="0,1,0,0" Padding="14,10,14,11" Background="#181A1B" ToolTip="Ασφαλής λειτουργία: Δεν αγγίζει Docker, Documents, Xbox, Phone Link ή WebView2.">
+                <Border DockPanel.Dock="Bottom" BorderBrush="#343945" BorderThickness="0,1,0,0" Padding="14,10,14,11" Background="#181A20" ToolTip="Ασφαλής λειτουργία: Δεν αγγίζει Docker, Documents, Xbox, Phone Link ή WebView2.">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
                             <Ellipse Width="6" Height="6" Fill="#4ADE80" VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <TextBlock Text="Ασφαλής · 0 MB idle" FontSize="10.5" Foreground="#9AA0A8" />
+                            <TextBlock Text="Nilly Suite" FontSize="10.5" Foreground="#9AA0A8" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Nilly graphics · " FontSize="10.2" Foreground="#6C727A" VerticalAlignment="Center" />
+                            <TextBlock Text="Nilly graphics · " FontSize="10.2" Foreground="#95A0B4" VerticalAlignment="Center" />
                             <Button x:Name="BtnSidebarSite" Content="nillygraphics.com" Style="{StaticResource LinkButton}" FontSize="10.2" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </StackPanel>
                     </StackPanel>
@@ -788,7 +838,7 @@ if (-not $TestOnly) {
                 <!-- Navigation List (scrollable cleanly on small screens) -->
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,6,0,6">
                     <StackPanel>
-                        <TextBlock Text="ΣΥΣΤΗΜΑ" FontSize="9.8" FontWeight="SemiBold" Foreground="#6C727A" Margin="18,4,0,4" />
+                        <TextBlock Text="ΣΥΣΤΗΜΑ" FontSize="9.8" FontWeight="SemiBold" Foreground="#95A0B4" Margin="18,4,0,4" />
 
                         <Button x:Name="BtnNavHome" Style="{StaticResource NavButton}">
                             <Grid>
@@ -797,7 +847,7 @@ if (-not $TestOnly) {
                                 <TextBlock Grid.Column="1" Text="Αρχική" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </Grid>
                         </Button>
-                        <Button x:Name="BtnNavMyHub" Style="{StaticResource NavButton}" ToolTip="My Hub (RAM / Firefox / Backup)">
+                        <Button x:Name="BtnNavMyHub" Style="{StaticResource NavButton}" ToolTip="My Hub (RAM / Firefox)">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="22" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" FontFamily="Segoe MDL2 Assets" Text="" FontSize="13.5" VerticalAlignment="Center" />
@@ -854,8 +904,8 @@ if (-not $TestOnly) {
                             </Grid>
                         </Button>
 
-                        <Border Height="1" Background="#26292C" Margin="14,8,14,6" />
-                        <TextBlock Text="DESIGN &amp; SEO" FontSize="9.8" FontWeight="SemiBold" Foreground="#6C727A" Margin="18,2,0,4" />
+                        <Border Height="1" Background="#343945" Margin="14,8,14,6" />
+                        <TextBlock Text="DESIGN &amp; SEO" FontSize="9.8" FontWeight="SemiBold" Foreground="#95A0B4" Margin="18,2,0,4" />
 
                         <Button x:Name="BtnNavColorPicker" Style="{StaticResource NavButton}">
                             <Grid>
@@ -897,7 +947,7 @@ if (-not $TestOnly) {
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="22" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" FontFamily="Segoe MDL2 Assets" Text="" FontSize="13.5" Foreground="#FC961F" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="1" Text="NillyDoc Pro" Foreground="#E5E7EB" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                <Path Grid.Column="2" Data="M 2 8 L 8 2 M 4 2 L 8 2 L 8 6" Stroke="#6C727A" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" VerticalAlignment="Center" />
+                                <Path Grid.Column="2" Data="M 2 8 L 8 2 M 4 2 L 8 2 L 8 6" Stroke="#95A0B4" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" VerticalAlignment="Center" />
                             </Grid>
                         </Button>
                         <Button x:Name="BtnLaunchNillyView" Style="{StaticResource NavButton}" ToolTip="NillyView Pro — 65-Format Image, Camera RAW, SVG &amp; PSD Studio">
@@ -905,7 +955,7 @@ if (-not $TestOnly) {
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="22" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" FontFamily="Segoe MDL2 Assets" Text="" FontSize="13.5" Foreground="#FC961F" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="1" Text="NillyView Pro" Foreground="#E5E7EB" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                <Path Grid.Column="2" Data="M 2 8 L 8 2 M 4 2 L 8 2 L 8 6" Stroke="#6C727A" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" VerticalAlignment="Center" />
+                                <Path Grid.Column="2" Data="M 2 8 L 8 2 M 4 2 L 8 2 L 8 6" Stroke="#95A0B4" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" VerticalAlignment="Center" />
                             </Grid>
                         </Button>
                         <Button x:Name="BtnNavImgPdf" Style="{StaticResource NavButton}">
@@ -937,8 +987,8 @@ if (-not $TestOnly) {
                             </Grid>
                         </Button>
 
-                        <Border Height="1" Background="#26292C" Margin="14,8,14,6" />
-                        <TextBlock Text="UTILITIES" FontSize="9.8" FontWeight="SemiBold" Foreground="#6C727A" Margin="18,2,0,4" />
+                        <Border Height="1" Background="#343945" Margin="14,8,14,6" />
+                        <TextBlock Text="UTILITIES" FontSize="9.8" FontWeight="SemiBold" Foreground="#95A0B4" Margin="18,2,0,4" />
 
                         <Button x:Name="BtnNavNotes" Style="{StaticResource NavButton}">
                             <Grid>
@@ -987,8 +1037,8 @@ if (-not $TestOnly) {
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Text="Επισκόπηση Συστήματος" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                            <TextBlock x:Name="TxtSysSpec" Text="Φόρτωση στοιχείων..." FontSize="11.5" Foreground="#8B919A" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="Επισκόπηση συστήματος" FontSize="23" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                            <TextBlock x:Name="TxtSysSpec" Text="Φόρτωση στοιχείων..." FontSize="12.5" Foreground="#A6B1C4" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                         <Button x:Name="BtnRefreshHome" Grid.Column="2" Style="{StaticResource IconButton}" ToolTip="Ανανέωση" VerticalAlignment="Center">
                             <Path Data="M 12.2 7 A 5.2 5.2 0 1 1 10.6 3.3 M 11.2 1.2 L 11.2 4.4 L 8.0 4.4" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" />
@@ -996,7 +1046,7 @@ if (-not $TestOnly) {
                     </Grid>
 
                     <!-- PC Boost Card (Ariakit Surface & Restrained Hierarchy) -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,0,0,10">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="12" Padding="19,16" Margin="0,0,0,10">
                         <StackPanel>
                             <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
@@ -1005,11 +1055,11 @@ if (-not $TestOnly) {
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="PC Boost" FontSize="14.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                    <TextBlock Text="Ελευθέρωση αδρανούς RAM (Working Set Trim) &amp; καθαρισμός User Temp" FontSize="11.5" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="PC Boost" FontSize="16" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                    <TextBlock Text="Απελευθέρωση μνήμης και καθαρισμός προσωρινών αρχείων" FontSize="12.5" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
-                                <Border Grid.Column="2" Background="#181A1B" BorderBrush="#323539" BorderThickness="1" CornerRadius="5" Padding="8,3" VerticalAlignment="Top">
-                                    <TextBlock x:Name="TxtUptime" Text="Uptime: --" FontSize="11" FontFamily="Consolas" Foreground="#9AA0A8" />
+                                <Border Grid.Column="2" Background="#181A20" BorderBrush="#343945" BorderThickness="1" CornerRadius="5" Padding="8,3" VerticalAlignment="Top">
+                                    <TextBlock x:Name="TxtUptime" Text="Uptime: --" FontSize="12" FontFamily="Consolas" Foreground="#9AA0A8" />
                                 </Border>
                             </Grid>
 
@@ -1021,7 +1071,7 @@ if (-not $TestOnly) {
                                 </Grid.ColumnDefinitions>
 
                                 <!-- Metric Well 1: RAM -->
-                                <Border Grid.Column="0" Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="6" Padding="12,9">
+                                <Border Grid.Column="0" Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="6" Padding="15,13">
                                     <StackPanel>
                                         <Grid Margin="0,0,0,3">
                                             <Grid.ColumnDefinitions>
@@ -1029,16 +1079,16 @@ if (-not $TestOnly) {
                                                 <ColumnDefinition Width="8" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="Μνήμη (RAM)" FontSize="11" Foreground="#8B919A" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock x:Name="TxtRamDetail" Grid.Column="2" Text="-- / -- GB" FontSize="11" FontFamily="Consolas" Foreground="#9AA0A8" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="0" Text="Μνήμη (RAM)" FontSize="12" Foreground="#A6B1C4" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Name="TxtRamDetail" Grid.Column="2" Text="-- / -- GB" FontSize="12" FontFamily="Consolas" Foreground="#9AA0A8" VerticalAlignment="Center" />
                                         </Grid>
-                                        <TextBlock x:Name="TxtRamPct" Text="--%" FontSize="21" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,0,0,6" />
-                                        <ProgressBar x:Name="BarRam" Height="5" Minimum="0" Maximum="100" Value="0" Background="#2C2F33" Foreground="#FC961F" />
+                                        <TextBlock x:Name="TxtRamPct" Text="--%" FontSize="25" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,0,0,6" />
+                                        <ProgressBar x:Name="BarRam" Height="6" Minimum="0" Maximum="100" Value="0" Background="#343945" Foreground="#FC961F" />
                                     </StackPanel>
                                 </Border>
 
                                 <!-- Metric Well 2: User Temp -->
-                                <Border Grid.Column="2" Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="6" Padding="12,9">
+                                <Border Grid.Column="2" Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="6" Padding="15,13">
                                     <StackPanel>
                                         <Grid Margin="0,0,0,3">
                                             <Grid.ColumnDefinitions>
@@ -1046,48 +1096,48 @@ if (-not $TestOnly) {
                                                 <ColumnDefinition Width="8" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="User Temp" FontSize="11" Foreground="#8B919A" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock x:Name="TxtBgHeavy" Grid.Column="2" Text="" FontSize="11" FontFamily="Consolas" Foreground="#9AA0A8" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="0" Text="Προσωρινά αρχεία" FontSize="12" Foreground="#A6B1C4" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Name="TxtBgHeavy" Grid.Column="2" Text="" FontSize="12" FontFamily="Consolas" Foreground="#9AA0A8" VerticalAlignment="Center" />
                                         </Grid>
-                                        <TextBlock x:Name="TxtTempSize" Text="-- MB" FontSize="21" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,0,0,6" />
-                                        <ProgressBar x:Name="BarTemp" Height="5" Minimum="0" Maximum="2048" Value="0" Background="#2C2F33" Foreground="#60A5FA" />
+                                        <TextBlock x:Name="TxtTempSize" Text="-- MB" FontSize="25" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,0,0,6" />
+                                        <ProgressBar x:Name="BarTemp" Height="6" Minimum="0" Maximum="2048" Value="0" Background="#343945" Foreground="#60A5FA" />
                                     </StackPanel>
                                 </Border>
                             </Grid>
 
                             <!-- Clean Ariakit Action Toolbar (Compact, Properly Proportioned!) -->
                             <WrapPanel Orientation="Horizontal">
-                                <Button x:Name="BtnBoost" Style="{StaticResource PrimaryButton}" Height="33" Padding="14,0" Margin="0,0,8,0">
+                                <Button x:Name="BtnBoost" Style="{StaticResource PrimaryButton}" Height="37" Padding="14,0" Margin="0,0,8,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Path Data="M 7.5 1 L 2.2 8 L 6.5 8 L 5.5 13 L 10.8 6 L 6.5 6 Z" Fill="#161819" Width="13" Height="14" VerticalAlignment="Center" Margin="0,0,7,0" />
-                                        <TextBlock Text="Boost Τώρα" VerticalAlignment="Center" />
+                                        <TextBlock Text="Εκτέλεση Boost" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
-                                <Button x:Name="BtnHomeColorPicker" Style="{StaticResource SecondaryButton}" Height="33" Padding="12,0" Margin="0,0,8,0">
+                                <Button x:Name="BtnHomeColorPicker" Style="{StaticResource SecondaryButton}" Height="37" Padding="12,0" Margin="0,0,8,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Ellipse Width="8" Height="8" Fill="#FC961F" VerticalAlignment="Center" Margin="0,0,7,0" />
                                         <TextBlock Text="Color Picker" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
-                                <Button x:Name="BtnHomeOnDemand" Style="{StaticResource SecondaryButton}" Height="33" Padding="12,0">
+                                <Button x:Name="BtnHomeOnDemand" Style="{StaticResource SecondaryButton}" Height="37" Padding="12,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="On-Demand Apps" VerticalAlignment="Center" Margin="0,0,7,0" />
                                         <Path Data="M 1 5.5 L 9 5.5 M 5.5 2 L 9 5.5 L 5.5 9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="11" Height="11" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
                             </WrapPanel>
-                            <TextBlock x:Name="TxtBoostStatus" Text="" FontSize="11.5" Foreground="#4ADE80" Margin="0,4,0,0" TextWrapping="Wrap" />
+                            <TextBlock x:Name="TxtBoostStatus" Text="" FontSize="12.5" Foreground="#4ADE80" Margin="0,4,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
                     <!-- Multi-Disk Card -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,0,0,9">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="12" Padding="19,16" Margin="0,0,0,9">
                         <StackPanel>
-                            <TextBlock Text="Αποθηκευτικός Χώρος Δίσκων" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,0,0,9" />
+                            <TextBlock Text="Χώρος στους δίσκους" FontSize="15" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,0,0,9" />
                             <ItemsControl x:Name="ListDrives">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel Margin="0,0,0,7">
+                                        <StackPanel Margin="0,0,0,10">
                                             <Grid Margin="0,0,0,4">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
@@ -1095,9 +1145,9 @@ if (-not $TestOnly) {
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="12" FontWeight="Medium" Foreground="#E5E7EB" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Grid.Column="2" Text="{Binding FreeText}" FontSize="11.5" FontFamily="Consolas" Foreground="{Binding FreeBrush}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding FreeText}" FontSize="12.5" FontFamily="Consolas" Foreground="#A6B1C4" />
                                             </Grid>
-                                            <ProgressBar Height="5" Minimum="0" Maximum="100" Value="{Binding UsedPct}" Background="#2C2F33" Foreground="{Binding AccentBrush}" />
+<Grid Height="6"><Border CornerRadius="3" Background="#343945"/><Border Background="{Binding AccentBrush}" CornerRadius="3" RenderTransformOrigin="0,0"><Border.RenderTransform><ScaleTransform ScaleX="{Binding UsedFraction}" /></Border.RenderTransform></Border></Grid>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -1107,54 +1157,54 @@ if (-not $TestOnly) {
 
                     <!-- Responsive 2x2 Quick Actions (With Crisp Vector Icons) -->
                     <UniformGrid Columns="2" Margin="-5,0,-5,0">
-                        <Button x:Name="BtnQuickClean" Style="{StaticResource CardButton}" Padding="11,9" Margin="5">
+                        <Button x:Name="BtnQuickClean" Style="{StaticResource CardButton}" Padding="14,13" Margin="5">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <Border Grid.Column="0" Width="30" Height="30" CornerRadius="6" Background="#2A2D30" BorderBrush="#36393D" BorderThickness="1" VerticalAlignment="Top">
                                     <Path Data="M 2 3.5 L 12 3.5 M 5 3.5 L 5 2 L 9 2 L 9 3.5 M 3.5 3.5 L 4.2 12 L 9.8 12 L 10.5 3.5" Stroke="#FC961F" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                    <TextBlock Text="Βαθύς Καθαρισμός" FontSize="12.8" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                    <TextBlock Text="Browser caches, Chrome AI, Spotify, npm, Temp" FontSize="11" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="Βαθύς καθαρισμός" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                    <TextBlock Text="Browser caches, Chrome AI, Spotify, npm, Temp" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
                         </Button>
 
-                        <Button x:Name="BtnQuickProcs" Style="{StaticResource CardButton}" Padding="11,9" Margin="5">
+                        <Button x:Name="BtnQuickProcs" Style="{StaticResource CardButton}" Padding="14,13" Margin="5">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <Border Grid.Column="0" Width="30" Height="30" CornerRadius="6" Background="#2A2D30" BorderBrush="#36393D" BorderThickness="1" VerticalAlignment="Top">
                                     <Path Data="M 1 7.5 L 3.8 7.5 L 5.6 2.5 L 8.4 11.5 L 10.2 7.5 L 13 7.5" Stroke="#FC961F" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                    <TextBlock Text="Διεργασίες (RAM)" FontSize="12.8" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                    <TextBlock x:Name="TxtProcCount" Text="Δες τι καταναλώνει μνήμη τώρα" FontSize="11" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="Διεργασίες (RAM)" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                    <TextBlock x:Name="TxtProcCount" Text="Δες τι καταναλώνει μνήμη τώρα" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
                         </Button>
 
-                        <Button x:Name="BtnQuickStartup" Style="{StaticResource CardButton}" Padding="11,9" Margin="5">
+                        <Button x:Name="BtnQuickStartup" Style="{StaticResource CardButton}" Padding="14,13" Margin="5">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <Border Grid.Column="0" Width="30" Height="30" CornerRadius="6" Background="#2A2D30" BorderBrush="#36393D" BorderThickness="1" VerticalAlignment="Top">
                                     <Path Data="M 7 1.5 L 7 7 M 3.8 3.2 A 5 5 0 1 0 10.2 3.2" Stroke="#FC961F" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                    <TextBlock Text="Εκκίνηση (Startup)" FontSize="12.8" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                    <TextBlock Text="Διαχείριση εφαρμογών εκκίνησης Windows" FontSize="11" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="Εκκίνηση (Startup)" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                    <TextBlock Text="Διαχείριση εφαρμογών εκκίνησης Windows" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
                         </Button>
 
-                        <Button x:Name="BtnQuickTaskbar" Style="{StaticResource CardButton}" Padding="11,9" Margin="5">
+                        <Button x:Name="BtnQuickTaskbar" Style="{StaticResource CardButton}" Padding="14,13" Margin="5">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <Border Grid.Column="0" Width="30" Height="30" CornerRadius="6" Background="#2A2D30" BorderBrush="#36393D" BorderThickness="1" VerticalAlignment="Top">
                                     <Path Data="M 1.5 2.5 L 12.5 2.5 L 12.5 11.5 L 1.5 11.5 Z M 1.5 9 L 12.5 9" Stroke="#FC961F" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                    <TextBlock Text="Επισκευή Taskbar" FontSize="12.8" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                    <TextBlock Text="Καθαρή επανεκκίνηση του Explorer" FontSize="11" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="Επισκευή γραμμής εργασιών" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                    <TextBlock Text="Καθαρή επανεκκίνηση του Explorer" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
                         </Button>
@@ -1169,7 +1219,7 @@ if (-not $TestOnly) {
                         <Button x:Name="BtnRefreshOD" Style="{StaticResource IconButton}" DockPanel.Dock="Right" Margin="12,0,0,0" ToolTip="Ανανέωση" VerticalAlignment="Center"><Path Data="M 12.2 7 A 5.2 5.2 0 1 1 10.6 3.3 M 11.2 1.2 L 11.2 4.4 L 8.0 4.4" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" /></Button><TextBlock Text="Εφαρμογές Κατά Ζήτηση (On-Demand)" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
                         
                     </DockPanel>
-                    <TextBlock Text="Κλείσε προσωρινά βαριές background εφαρμογές όταν δουλεύεις ή παίζεις και ξανάνοιξέ τες με 1 κλικ όποτε τις χρειαστείς. Δεν απεγκαθιστά τίποτα!" FontSize="12" Foreground="#8B919A" Margin="0,0,0,14" TextWrapping="Wrap" />
+                    <TextBlock Text="Κλείσε προσωρινά βαριές background εφαρμογές όταν δουλεύεις ή παίζεις και ξανάνοιξέ τες με 1 κλικ όποτε τις χρειαστείς. Δεν απεγκαθιστά τίποτα!" FontSize="12" Foreground="#A6B1C4" Margin="0,0,0,14" TextWrapping="Wrap" />
 
                     <Border Background="#24211D" BorderBrush="#3A3022" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,14">
                         <DockPanel>
@@ -1179,53 +1229,53 @@ if (-not $TestOnly) {
                             </StackPanel>
                             <StackPanel Margin="0,0,12,0">
                                 <TextBlock x:Name="TxtODTotal" Text="Συνολική RAM των ανιχνευμένων εφαρμογών: -- MB" FontSize="13.5" FontWeight="SemiBold" Foreground="#FC961F" />
-                                <TextBlock Text="Focus Mode: κλείνει προσωρινά βαριές background εφαρμογές (Dropbox, Razer Synapse, Logi Options+) και κάνει RAM Trim." FontSize="11" Foreground="#8B919A" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <TextBlock Text="Focus Mode: κλείνει προσωρινά βαριές background εφαρμογές (Dropbox, Razer Synapse, Logi Options+) και κάνει RAM Trim." FontSize="11" Foreground="#A6B1C4" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
-                    <Border x:Name="CardODDropbox" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
+                    <Border x:Name="CardODDropbox" Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
                         <DockPanel>
                             <Button x:Name="BtnToggleDropbox" Content="..." Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" MinWidth="135" VerticalAlignment="Center" />
                             <StackPanel Margin="0,0,12,0">
                                 <TextBlock Text="Dropbox Sync" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                <TextBlock x:Name="TxtDropboxInfo" Text="Έλεγχος..." FontSize="11.5" Foreground="#8B919A" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="TxtDropboxInfo" Text="Έλεγχος..." FontSize="11.5" Foreground="#A6B1C4" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
-                    <Border x:Name="CardODRazer" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
+                    <Border x:Name="CardODRazer" Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
                         <DockPanel>
                             <Button x:Name="BtnToggleRazer" Content="..." Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" MinWidth="135" VerticalAlignment="Center" />
                             <StackPanel Margin="0,0,12,0">
                                 <TextBlock Text="Razer Synapse" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                <TextBlock x:Name="TxtRazerInfo" Text="Έλεγχος..." FontSize="11.5" Foreground="#8B919A" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="TxtRazerInfo" Text="Έλεγχος..." FontSize="11.5" Foreground="#A6B1C4" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
-                    <Border x:Name="CardODLogiOpt" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
+                    <Border x:Name="CardODLogiOpt" Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
                         <DockPanel>
                             <Button x:Name="BtnToggleLogiOpt" Content="..." Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" MinWidth="135" VerticalAlignment="Center" />
                             <StackPanel Margin="0,0,12,0">
                                 <TextBlock Text="Logi Options+" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                <TextBlock x:Name="TxtLogiOptInfo" Text="Έλεγχος..." FontSize="11.5" Foreground="#8B919A" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="TxtLogiOptInfo" Text="Έλεγχος..." FontSize="11.5" Foreground="#A6B1C4" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
-                    <Border x:Name="CardODGHUB" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
+                    <Border x:Name="CardODGHUB" Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
                         <DockPanel>
                             <Button x:Name="BtnToggleGHUB" Content="..." Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" MinWidth="135" VerticalAlignment="Center" />
                             <StackPanel Margin="0,0,12,0">
                                 <TextBlock Text="Logitech G HUB" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                <TextBlock x:Name="TxtGHUBInfo" Text="Έλεγχος..." FontSize="11.5" Foreground="#8B919A" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="TxtGHUBInfo" Text="Έλεγχος..." FontSize="11.5" Foreground="#A6B1C4" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="11">
-                        <TextBlock x:Name="TxtODStatus" Text="Tip: Τα περισσότερα περιφερειακά κρατούν βασικά DPI / On-Board profiles στη μνήμη τους ακόμα κι όταν το software είναι κλειστό." FontSize="11.5" Foreground="#8B919A" TextWrapping="Wrap" />
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="11">
+                        <TextBlock x:Name="TxtODStatus" Text="Tip: Τα περισσότερα περιφερειακά κρατούν βασικά DPI / On-Board profiles στη μνήμη τους ακόμα κι όταν το software είναι κλειστό." FontSize="11.5" Foreground="#A6B1C4" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
             </ScrollViewer>
@@ -1238,9 +1288,9 @@ if (-not $TestOnly) {
                         
                     </DockPanel>
 
-                    <TextBlock Text="Επίλεξε τι θέλεις να καθαριστεί. Δεν διαγράφονται ποτέ cookies, κωδικοί, Docker, Documents ή προσωπικά αρχεία." FontSize="12" Foreground="#8B919A" Margin="0,0,0,14" TextWrapping="Wrap" />
+                    <TextBlock Text="Επίλεξε τι θέλεις να καθαριστεί. Δεν διαγράφονται ποτέ cookies, κωδικοί, Docker, Documents ή προσωπικά αρχεία." FontSize="12" Foreground="#A6B1C4" Margin="0,0,0,14" TextWrapping="Wrap" />
 
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,14">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,14">
                         <StackPanel>
                             <DockPanel>
                                 <CheckBox x:Name="ChkTemp" Content="User Temp (Προσωρινά αρχεία Windows)" IsChecked="True" />
@@ -1267,7 +1317,7 @@ if (-not $TestOnly) {
                                 <TextBlock x:Name="LblRecycle" Text="..." Foreground="#60A5FA" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" />
                             </DockPanel>
 
-                            <Separator Background="#323539" Margin="0,10" />
+                            <Separator Background="#343945" Margin="0,10" />
 
                             <DockPanel>
                                 <TextBlock Text="Σύνολο επιλεγμένων:" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
@@ -1281,7 +1331,7 @@ if (-not $TestOnly) {
                         <Button x:Name="BtnWinUpdateClean" Content="Windows Update Cleanup (Admin)" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" />
                     </WrapPanel>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="12">
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="12">
                         <TextBlock x:Name="TxtCleanLog" Text="Πάτα 'Σάρωση' για ενημέρωση μεγεθών ή 'Καθαρισμός Επιλεγμένων'." FontSize="12" Foreground="#C6CCD4" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
@@ -1302,11 +1352,11 @@ if (-not $TestOnly) {
                 </DockPanel>
 
                 <DockPanel Grid.Row="1" Margin="0,0,0,10">
-                    <TextBlock Text="Φίλτρο:" Foreground="#8B919A" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12.5" />
-                    <TextBox x:Name="TxtProcFilter" Background="#222426" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#323539" BorderThickness="1" Padding="8,6" FontSize="12.5" />
+                    <TextBlock Text="Φίλτρο:" Foreground="#A6B1C4" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12.5" />
+                    <TextBox x:Name="TxtProcFilter" Background="#1E2027" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#343945" BorderThickness="1" Padding="8,6" FontSize="12.5" />
                 </DockPanel>
 
-                <ListView x:Name="ListProcs" Grid.Row="2" Background="#222426" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="12.5">
+                <ListView x:Name="ListProcs" Grid.Row="2" Background="#1E2027" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="12.5">
                     <ListView.View>
                         <GridView>
                             <GridViewColumn Header="Εφαρμογή" Width="260" DisplayMemberBinding="{Binding Name}" />
@@ -1318,7 +1368,7 @@ if (-not $TestOnly) {
                 </ListView>
 
                 <DockPanel Grid.Row="3" Margin="0,12,0,0">
-                    <Button x:Name="BtnKillProc" Content="Τερματισμός Εφαρμογής" Style="{StaticResource DangerButton}" DockPanel.Dock="Right" Margin="12,0,0,0" /><TextBlock x:Name="TxtProcStatus" Text="Επίλεξε μια εφαρμογή χρήστη για τερματισμό (οι διεργασίες Windows, Docker &amp; FanControl προστατεύονται)." FontSize="11.5" Foreground="#8B919A" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <Button x:Name="BtnKillProc" Content="Τερματισμός Εφαρμογής" Style="{StaticResource DangerButton}" DockPanel.Dock="Right" Margin="12,0,0,0" /><TextBlock x:Name="TxtProcStatus" Text="Επίλεξε μια εφαρμογή χρήστη για τερματισμό (οι διεργασίες Windows, Docker &amp; FanControl προστατεύονται)." FontSize="11.5" Foreground="#A6B1C4" VerticalAlignment="Center" TextWrapping="Wrap" />
                     
                 </DockPanel>
             </Grid>
@@ -1328,22 +1378,22 @@ if (-not $TestOnly) {
                 <StackPanel MaxWidth="1040">
                     <TextBlock Text="Προστασία, Συντομεύσεις &amp; Πληροφορίες" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,0,0,14" />
 
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
                         <DockPanel>
                             <Button x:Name="BtnDefenderScan" Content="Quick Scan" Style="{StaticResource PrimaryButton}" DockPanel.Dock="Right" Padding="16,8" FontSize="13" />
                             <StackPanel Margin="0,0,10,0">
                                 <TextBlock Text="Windows Defender (Έλεγχος Ιών)" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                <TextBlock x:Name="TxtDefenderInfo" Text="Έλεγχος κατάστασης..." FontSize="11.5" Foreground="#8B919A" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="TxtDefenderInfo" Text="Έλεγχος κατάστασης..." FontSize="11.5" Foreground="#A6B1C4" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
                         <DockPanel>
                             <Button x:Name="BtnNetCheck" Content="Έλεγχος &amp; Flush DNS" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" />
                             <StackPanel Margin="0,0,10,0">
                                 <TextBlock Text="Έλεγχος Δικτύου &amp; DNS" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                <TextBlock x:Name="TxtNetInfo" Text="Έλεγχος σύνδεσης (ping 1.1.1.1) και καθαρισμός DNS cache" FontSize="11.5" Foreground="#8B919A" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="TxtNetInfo" Text="Έλεγχος σύνδεσης (ping 1.1.1.1) και καθαρισμός DNS cache" FontSize="11.5" Foreground="#A6B1C4" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
@@ -1352,43 +1402,43 @@ if (-not $TestOnly) {
                         <Button x:Name="BtnWinUpdate" Style="{StaticResource CardButton}" Margin="5">
                             <StackPanel>
                                 <TextBlock Text="Windows Update" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="Έλεγχος ενημερώσεων Windows" FontSize="11" Foreground="#8B919A" Margin="0,3,0,0" />
+                                <TextBlock Text="Έλεγχος ενημερώσεων Windows" FontSize="11" Foreground="#A6B1C4" Margin="0,3,0,0" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="BtnWinSecurity" Style="{StaticResource CardButton}" Margin="5">
                             <StackPanel>
                                 <TextBlock Text="Windows Security" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="Άνοιγμα κέντρου ασφαλείας" FontSize="11" Foreground="#8B919A" Margin="0,3,0,0" />
+                                <TextBlock Text="Άνοιγμα κέντρου ασφαλείας" FontSize="11" Foreground="#A6B1C4" Margin="0,3,0,0" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="BtnInstalledApps" Style="{StaticResource CardButton}" Margin="5">
                             <StackPanel>
                                 <TextBlock Text="Εγκατεστημένες Εφαρμογές" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="Απεγκατάσταση προγραμμάτων" FontSize="11" Foreground="#8B919A" Margin="0,3,0,0" />
+                                <TextBlock Text="Απεγκατάσταση προγραμμάτων" FontSize="11" Foreground="#A6B1C4" Margin="0,3,0,0" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="BtnStorageSense" Style="{StaticResource CardButton}" Margin="5">
                             <StackPanel>
                                 <TextBlock Text="Storage Sense" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="Ρυθμίσεις αποθήκευσης Windows" FontSize="11" Foreground="#8B919A" Margin="0,3,0,0" />
+                                <TextBlock Text="Ρυθμίσεις αποθήκευσης Windows" FontSize="11" Foreground="#A6B1C4" Margin="0,3,0,0" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="BtnOpenScripts" Style="{StaticResource CardButton}" Margin="5">
                             <StackPanel>
                                 <TextBlock Text="Φάκελος Εφαρμογής" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="Άνοιγμα φακέλου PC Manager &amp; Tools" FontSize="11" Foreground="#8B919A" Margin="0,3,0,0" />
+                                <TextBlock Text="Άνοιγμα φακέλου PC Manager &amp; Tools" FontSize="11" Foreground="#A6B1C4" Margin="0,3,0,0" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="BtnTaskbarRepair2" Style="{StaticResource CardButton}" Margin="5">
                             <StackPanel>
                                 <TextBlock Text="Επισκευή Taskbar" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="Καθαρή επανεκκίνηση Explorer" FontSize="11" Foreground="#8B919A" Margin="0,3,0,0" />
+                                <TextBlock Text="Καθαρή επανεκκίνηση Explorer" FontSize="11" Foreground="#A6B1C4" Margin="0,3,0,0" />
                             </StackPanel>
                         </Button>
                     </UniformGrid>
 
                     <!-- SEO Branding About Card + On-Demand GitHub Update Checker -->
-                    <Border Background="#1B1D1F" BorderBrush="#3A3022" BorderThickness="1" CornerRadius="8" Padding="16">
+                    <Border Background="#17191F" BorderBrush="#3A3022" BorderThickness="1" CornerRadius="8" Padding="16">
                         <StackPanel>
                             <DockPanel>
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -1397,8 +1447,8 @@ if (-not $TestOnly) {
                                 </StackPanel>
                                 <StackPanel Margin="0,0,12,0">
                                     <TextBlock Text="Nilly PC Manager &amp; Tools v$AppVersion" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                                    <TextBlock Text="created by Nilly graphics (Sotiris Christos)" FontSize="12.5" FontWeight="SemiBold" Foreground="#FC961F" Margin="0,4,0,2" />
-                                    <TextBlock Text="https://nillygraphics.com/  •  0 MB RAM στο παρασκήνιο  •  17 Modular QuickTools" FontSize="11.5" Foreground="#8B919A" TextWrapping="Wrap" />
+                                    <TextBlock Text="created by Nilly graphics" FontSize="12.5" FontWeight="SemiBold" Foreground="#FC961F" Margin="0,4,0,2" />
+                                    <TextBlock Text="https://nillygraphics.com/  •  0 MB RAM στο παρασκήνιο  •  17 Modular QuickTools" FontSize="11.5" Foreground="#A6B1C4" TextWrapping="Wrap" />
                                 </StackPanel>
                             </DockPanel>
                             <TextBlock x:Name="TxtUpdateStatus" Text="" FontSize="11.5" Foreground="#4ADE80" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
@@ -1416,13 +1466,13 @@ if (-not $TestOnly) {
                             <Button x:Name="BtnCPLiveSpy" Content="Live Spy (Click/F2)" Style="{StaticResource SecondaryButton}" Padding="13,9" />
                         </StackPanel><StackPanel>
                             <TextBlock Text="Color Picker Pro" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                            <TextBlock Text="Μεγεθυντικός φακός οθόνης (11×11 Loupe) · HEX / RGB / HSL / CMYK · WCAG Contrast" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Μεγεθυντικός φακός οθόνης (11×11 Loupe) · HEX / RGB / HSL / CMYK · WCAG Contrast" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                         
                     </DockPanel>
 
                     <!-- Main Swatch Preview + Manual HEX Input -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,4,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,4,0,12">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="150" />
@@ -1431,14 +1481,14 @@ if (-not $TestOnly) {
                             </Grid.ColumnDefinitions>
 
                             <Border x:Name="BoxCPPreview" Grid.Column="0" Height="96" CornerRadius="8" Background="#FC961F" BorderBrush="#36393D" BorderThickness="1">
-                                <TextBlock x:Name="TxtCPPreviewHex" Text="#FC961F" FontFamily="Consolas" FontSize="16" FontWeight="Bold" Foreground="#181A1B" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <TextBlock x:Name="TxtCPPreviewHex" Text="#FC961F" FontFamily="Consolas" FontSize="16" FontWeight="Bold" Foreground="#181A20" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
 
                             <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                <TextBlock Text="Εισαγωγή ή επικόλληση HEX (Enter για μετατροπή):" FontSize="12" Foreground="#8B919A" Margin="0,0,0,6" />
+                                <TextBlock Text="Εισαγωγή ή επικόλληση HEX (Enter για μετατροπή):" FontSize="12" Foreground="#A6B1C4" Margin="0,0,0,6" />
                                 <DockPanel Margin="0,0,0,10">
                                     <Button x:Name="BtnCPApplyHex" Content="Εφαρμογή" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="14,7" />
-                                    <TextBox x:Name="TxtCPInputHex" Text="#FC961F" FontFamily="Consolas" FontSize="14" FontWeight="SemiBold" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="10,7" />
+                                    <TextBox x:Name="TxtCPInputHex" Text="#FC961F" FontFamily="Consolas" FontSize="14" FontWeight="SemiBold" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="10,7" />
                                 </DockPanel>
                                 <TextBlock x:Name="TxtCPContrast" Text="WCAG Contrast..." FontSize="11.5" Foreground="#C6CCD4" TextWrapping="Wrap" />
                             </StackPanel>
@@ -1447,37 +1497,37 @@ if (-not $TestOnly) {
 
                     <!-- Responsive Copy Format Cards -->
                     <UniformGrid Columns="2" Margin="-5,0,-5,10">
-                        <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="12" Margin="5">
+                        <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="12" Margin="5">
                             <DockPanel>
                                 <Button x:Name="BtnCopyHex" Content="Copy" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" Padding="11,5" FontSize="11.5" />
                                 <StackPanel Margin="0,0,8,0">
-                                    <TextBlock Text="HEX" FontSize="10.5" FontWeight="Bold" Foreground="#6C727A" />
+                                    <TextBlock Text="HEX" FontSize="10.5" FontWeight="Bold" Foreground="#95A0B4" />
                                     <TextBlock x:Name="ValCPHex" Text="#FC961F" FontFamily="Consolas" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,2,0,0" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
 
-                        <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="12" Margin="5">
+                        <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="12" Margin="5">
                             <DockPanel>
                                 <Button x:Name="BtnCopyRgb" Content="Copy" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" Padding="11,5" FontSize="11.5" />
                                 <StackPanel Margin="0,0,8,0">
-                                    <TextBlock Text="RGB" FontSize="10.5" FontWeight="Bold" Foreground="#6C727A" />
+                                    <TextBlock Text="RGB" FontSize="10.5" FontWeight="Bold" Foreground="#95A0B4" />
                                     <TextBlock x:Name="ValCPRgb" Text="rgb(252, 150, 31)" FontFamily="Consolas" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,2,0,0" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
 
-                        <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="12" Margin="5">
+                        <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="12" Margin="5">
                             <DockPanel>
                                 <Button x:Name="BtnCopyHsl" Content="Copy" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" Padding="11,5" FontSize="11.5" />
                                 <StackPanel Margin="0,0,8,0">
-                                    <TextBlock Text="HSL" FontSize="10.5" FontWeight="Bold" Foreground="#6C727A" />
+                                    <TextBlock Text="HSL" FontSize="10.5" FontWeight="Bold" Foreground="#95A0B4" />
                                     <TextBlock x:Name="ValCPHsl" Text="hsl(198, 93%, 60%)" FontFamily="Consolas" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,2,0,0" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
 
-                        <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="12" Margin="5">
+                        <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="12" Margin="5">
                             <DockPanel>
                                 <Button x:Name="BtnCopyCmyk" Content="Copy" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" Padding="11,5" FontSize="11.5" />
                                 <StackPanel Margin="0,0,8,0">
@@ -1489,18 +1539,18 @@ if (-not $TestOnly) {
                     </UniformGrid>
 
                     <!-- CSS Variable Row -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
                         <DockPanel>
                             <Button x:Name="BtnCopyCss" Content="Copy CSS" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" Padding="12,5" FontSize="11.5" />
                             <StackPanel Margin="0,0,8,0">
-                                <TextBlock Text="CSS VARIABLE" FontSize="10.5" FontWeight="Bold" Foreground="#6C727A" />
+                                <TextBlock Text="CSS VARIABLE" FontSize="10.5" FontWeight="Bold" Foreground="#95A0B4" />
                                 <TextBlock x:Name="ValCPCss" Text="--brand-color: #FC961F;" FontFamily="Consolas" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,2,0,0" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
                     <!-- Tints & Shades Strip -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="Αποχρώσεις (Tints &amp; Shades — κλικ σε οποιοδήποτε πλακίδιο για αντιγραφή)" FontSize="12" FontWeight="SemiBold" Foreground="#C6CCD4" Margin="0,0,0,8" />
                             <UniformGrid x:Name="PanelCPShades" Columns="7" />
@@ -1508,7 +1558,7 @@ if (-not $TestOnly) {
                     </Border>
 
                     <!-- Recent Colors History -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,10">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,10">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,8">
                                 <Button x:Name="BtnCPClearHist" Content="Καθαρισμός" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" Padding="10,4" FontSize="11" Margin="12,0,0,0" /><TextBlock Text="Πρόσφατα Χρώματα" FontSize="12" FontWeight="SemiBold" Foreground="#C6CCD4" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -1518,7 +1568,7 @@ if (-not $TestOnly) {
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
                         <TextBlock x:Name="TxtCPStatus" Text="Πάτα 'Επιλογή από Οθόνη (Loupe)' · Αριστερό κλικ = αντιγραφή HEX · Βελάκια = μετακίνηση 1 pixel · Esc = ακύρωση." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
@@ -1534,7 +1584,7 @@ if (-not $TestOnly) {
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="QR &amp; Barcode Pro" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                            <TextBlock Text="Static · Outlined SVG · Print PDF (CMYK K100) · 300 DPI PNG" FontSize="11.5" Foreground="#8B919A" Margin="0,2,0,0" />
+                            <TextBlock Text="Static · Outlined SVG · Print PDF (CMYK K100) · 300 DPI PNG" FontSize="11.5" Foreground="#A6B1C4" Margin="0,2,0,0" />
                         </StackPanel>
                     </DockPanel>
 
@@ -1547,7 +1597,7 @@ if (-not $TestOnly) {
                         </Grid.ColumnDefinitions>
 
                         <!-- LEFT: Minimal Context-Aware Controls -->
-                        <Border Grid.Column="0" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="15">
+                        <Border Grid.Column="0" Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="15">
                             <StackPanel>
                                 <!-- Row 1: Type & Standard -->
                                 <Grid Margin="0,0,0,10">
@@ -1557,7 +1607,7 @@ if (-not $TestOnly) {
                                         <ColumnDefinition Width="1.25*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Τύπος" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
+                                        <TextBlock Text="Τύπος" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
                                         <ComboBox x:Name="CmbQRMode" SelectedIndex="0" FontSize="12.5" Padding="7,5">
                                             <ComboBoxItem Content="QR Code" Tag="QR" />
                                             <ComboBoxItem Content="Barcode" Tag="BARCODE" />
@@ -1565,7 +1615,7 @@ if (-not $TestOnly) {
                                     </StackPanel>
 
                                     <StackPanel x:Name="PanelQROptions" Grid.Column="2">
-                                        <TextBlock Text="Περιεχόμενο" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
+                                        <TextBlock Text="Περιεχόμενο" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
                                         <ComboBox x:Name="CmbQRTpl" SelectedIndex="0" FontSize="12.5" Padding="7,5">
                                             <ComboBoxItem Content="URL / Website" Tag="URL" />
                                             <ComboBoxItem Content="vCard (Επαφή)" Tag="VCARD" />
@@ -1577,7 +1627,7 @@ if (-not $TestOnly) {
                                     </StackPanel>
 
                                     <StackPanel x:Name="PanelBCOptions" Grid.Column="2" Visibility="Collapsed">
-                                        <TextBlock Text="Πρότυπο" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
+                                        <TextBlock Text="Πρότυπο" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
                                         <ComboBox x:Name="CmbBCFormat" SelectedIndex="0" FontSize="12.5" Padding="7,5">
                                             <ComboBoxItem Content="EAN-13 (Προϊόντα 520...)" Tag="EAN13" />
                                             <ComboBoxItem Content="EAN-8 (Μικρές συσκευασίες)" Tag="EAN8" />
@@ -1601,20 +1651,20 @@ if (-not $TestOnly) {
                                     </StackPanel>
                                     <TextBlock x:Name="LblQRMain" Text="URL / Website:" FontSize="11" Foreground="#C6CCD4" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
-                                <TextBox x:Name="TxtQRMain" Text="https://nillygraphics.com/" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="9,7" FontSize="13" Margin="0,0,0,10" />
+                                <TextBox x:Name="TxtQRMain" Text="https://nillygraphics.com/" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="9,7" FontSize="13" Margin="0,0,0,10" />
 
                                 <!-- Extra dynamic fields (vCard / WiFi / WhatsApp) -->
                                 <StackPanel x:Name="RowQRExtra1" Visibility="Collapsed" Margin="0,0,0,7">
-                                    <TextBlock x:Name="LblQRExtra1" Text="Πεδίο 1:" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
-                                    <TextBox x:Name="TxtQRExtra1" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" />
+                                    <TextBlock x:Name="LblQRExtra1" Text="Πεδίο 1:" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,3" />
+                                    <TextBox x:Name="TxtQRExtra1" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel x:Name="RowQRExtra2" Visibility="Collapsed" Margin="0,0,0,7">
-                                    <TextBlock x:Name="LblQRExtra2" Text="Πεδίο 2:" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
-                                    <TextBox x:Name="TxtQRExtra2" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" />
+                                    <TextBlock x:Name="LblQRExtra2" Text="Πεδίο 2:" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,3" />
+                                    <TextBox x:Name="TxtQRExtra2" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel x:Name="RowQRExtra3" Visibility="Collapsed" Margin="0,0,0,7">
-                                    <TextBlock x:Name="LblQRExtra3" Text="Πεδίο 3:" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
-                                    <TextBox x:Name="TxtQRExtra3" Text="https://nillygraphics.com/" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" />
+                                    <TextBlock x:Name="LblQRExtra3" Text="Πεδίο 3:" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,3" />
+                                    <TextBox x:Name="TxtQRExtra3" Text="https://nillygraphics.com/" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" />
                                 </StackPanel>
 
                                 <!-- Row 3A: QR Card Style & Labels -->
@@ -1626,7 +1676,7 @@ if (-not $TestOnly) {
                                             <ColumnDefinition Width="1.25*" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
-                                            <TextBlock Text="Στυλ QR" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
+                                            <TextBlock Text="Στυλ QR" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
                                             <ComboBox x:Name="CmbQRStyle" SelectedIndex="1" FontSize="12" Padding="7,5">
                                                 <ComboBoxItem Content="Απλό QR (Χωρίς πλαίσιο)" Tag="CLASSIC" />
                                                 <ComboBoxItem Content="Κάτω κάρτα (Ίσια)" Tag="BOTTOM_CARD" />
@@ -1640,11 +1690,11 @@ if (-not $TestOnly) {
                                             </ComboBox>
                                         </StackPanel>
                                         <StackPanel x:Name="PanelQRCaptionRow" Grid.Column="2" Visibility="Collapsed">
-                                            <TextBlock Text="Λεζάντα (προαιρετικό)" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
-                                            <TextBox x:Name="TxtQRCaption" Text="" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" FontSize="12" />
+                                            <TextBlock Text="Λεζάντα (προαιρετικό)" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
+                                            <TextBox x:Name="TxtQRCaption" Text="" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" FontSize="12" />
                                         </StackPanel>
                                         <StackPanel x:Name="PanelQRPresets" Grid.Column="2" VerticalAlignment="Bottom">
-                                            <TextBlock Text="Έτοιμοι συνδυασμοί" FontSize="11" Foreground="#8B919A" Margin="0,0,0,6" />
+                                            <TextBlock Text="Έτοιμοι συνδυασμοί" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,6" />
                                             <StackPanel Orientation="Horizontal">
                                                 <Button x:Name="BtnQRPresetNavy" ToolTip="Navy + Κόκκινο" Width="28" Height="22" Margin="0,0,6,0" Padding="0" Background="#142B5E" BorderBrush="#E31E24" BorderThickness="0,0,10,0" Cursor="Hand" />
                                                 <Button x:Name="BtnQRPresetTerra" ToolTip="Terracotta" Width="28" Height="22" Margin="0,0,6,0" Padding="0" Background="#A95A58" BorderBrush="#A95A58" BorderThickness="1" Cursor="Hand" />
@@ -1660,12 +1710,12 @@ if (-not $TestOnly) {
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
-                                            <TextBlock Text="Κείμενο 1 (Bold)" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
-                                            <TextBox x:Name="TxtQRLine1" Text="ΔΕΙΤΕ ΤΟ ΠΡΟΪΟΝ" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" FontSize="12" />
+                                            <TextBlock Text="Κείμενο 1 (Bold)" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,3" />
+                                            <TextBox x:Name="TxtQRLine1" Text="ΔΕΙΤΕ ΤΟ ΠΡΟΪΟΝ" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" FontSize="12" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="2">
-                                            <TextBlock Text="Κείμενο 2" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
-                                            <TextBox x:Name="TxtQRLine2" Text="PRODUCT INFO" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" FontSize="12" />
+                                            <TextBlock Text="Κείμενο 2" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,3" />
+                                            <TextBox x:Name="TxtQRLine2" Text="PRODUCT INFO" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" FontSize="12" />
                                         </StackPanel>
                                     </Grid>
                                 </StackPanel>
@@ -1679,7 +1729,7 @@ if (-not $TestOnly) {
                                             <ColumnDefinition Width="0.95*" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
-                                            <TextBlock Text="Στυλ" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
+                                            <TextBlock Text="Στυλ" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,3" />
                                             <ComboBox x:Name="CmbBCStyle" SelectedIndex="0" FontSize="12" Padding="7,5">
                                                 <ComboBoxItem Content="Πλαίσιο + Batch No:" Tag="PACKAGING_BATCH" />
                                                 <ComboBoxItem Content="Πλαίσιο (χωρίς Batch)" Tag="PACKAGING_BOX" />
@@ -1688,8 +1738,8 @@ if (-not $TestOnly) {
                                             </ComboBox>
                                         </StackPanel>
                                         <StackPanel x:Name="PanelBCBatchField" Grid.Column="2">
-                                            <TextBlock Text="Κάτω πεδίο" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
-                                            <TextBox x:Name="TxtBCBatchLabel" Text="Batch No:" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" FontSize="12" />
+                                            <TextBlock Text="Κάτω πεδίο" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,3" />
+                                            <TextBox x:Name="TxtBCBatchLabel" Text="Batch No:" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" FontSize="12" />
                                         </StackPanel>
                                     </Grid>
                                     <Grid>
@@ -1701,7 +1751,7 @@ if (-not $TestOnly) {
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
-                                            <TextBlock Text="Κλίμακα" FontSize="10.5" Foreground="#8B919A" Margin="0,0,0,3" />
+                                            <TextBlock Text="Κλίμακα" FontSize="10.5" Foreground="#A6B1C4" Margin="0,0,0,3" />
                                             <ComboBox x:Name="CmbBCScale" SelectedIndex="1" FontSize="11.5" Padding="6,4">
                                                 <ComboBoxItem Content="80%" Tag="80" />
                                                 <ComboBoxItem Content="100%" Tag="100" />
@@ -1711,7 +1761,7 @@ if (-not $TestOnly) {
                                             </ComboBox>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2">
-                                            <TextBlock Text="Ύψος" FontSize="10.5" Foreground="#8B919A" Margin="0,0,0,3" />
+                                            <TextBlock Text="Ύψος" FontSize="10.5" Foreground="#A6B1C4" Margin="0,0,0,3" />
                                             <ComboBox x:Name="CmbBCHeight" SelectedIndex="0" FontSize="11.5" Padding="6,4">
                                                 <ComboBoxItem Content="Συμπαγές" Tag="COMPACT" />
                                                 <ComboBoxItem Content="Κανονικό" Tag="STANDARD" />
@@ -1719,7 +1769,7 @@ if (-not $TestOnly) {
                                             </ComboBox>
                                         </StackPanel>
                                         <StackPanel Grid.Column="4">
-                                            <TextBlock Text="BWR" FontSize="10.5" Foreground="#8B919A" Margin="0,0,0,3" />
+                                            <TextBlock Text="BWR" FontSize="10.5" Foreground="#A6B1C4" Margin="0,0,0,3" />
                                             <ComboBox x:Name="CmbBCBwr" SelectedIndex="0" FontSize="11.5" Padding="6,4">
                                                 <ComboBoxItem Content="0.00 mm" Tag="0.00" />
                                                 <ComboBoxItem Content="0.02 Offset" Tag="0.02" />
@@ -1732,24 +1782,24 @@ if (-not $TestOnly) {
                                 <!-- Row 4: Clean Minimal Color Strip + Χωρίς φόντο -->
                                 <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
                                     <StackPanel Margin="0,0,8,4">
-                                        <TextBlock Text="Χρώμα" FontSize="10.5" Foreground="#8B919A" Margin="0,0,0,3" />
+                                        <TextBlock Text="Χρώμα" FontSize="10.5" Foreground="#A6B1C4" Margin="0,0,0,3" />
                                         <StackPanel Orientation="Horizontal">
                                             <Border x:Name="SwatchQRFg" Width="16" Height="26" CornerRadius="4,0,0,4" Background="#142B5E" BorderBrush="#36393D" BorderThickness="1,1,0,1" />
-                                            <TextBox x:Name="TxtQRFg" Text="#142B5E" Width="68" FontFamily="Consolas" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="5,4" FontSize="11.5" />
+                                            <TextBox x:Name="TxtQRFg" Text="#142B5E" Width="68" FontFamily="Consolas" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="5,4" FontSize="11.5" />
                                         </StackPanel>
                                     </StackPanel>
                                     <StackPanel x:Name="PanelQRAccent" Margin="0,0,8,4">
-                                        <TextBlock Text="Tab" FontSize="10.5" Foreground="#8B919A" Margin="0,0,0,3" />
+                                        <TextBlock Text="Tab" FontSize="10.5" Foreground="#A6B1C4" Margin="0,0,0,3" />
                                         <StackPanel Orientation="Horizontal">
                                             <Border x:Name="SwatchQRAccent" Width="16" Height="26" CornerRadius="4,0,0,4" Background="#E31E24" BorderBrush="#36393D" BorderThickness="1,1,0,1" />
-                                            <TextBox x:Name="TxtQRAccent" Text="#E31E24" Width="68" FontFamily="Consolas" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="5,4" FontSize="11.5" />
+                                            <TextBox x:Name="TxtQRAccent" Text="#E31E24" Width="68" FontFamily="Consolas" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="5,4" FontSize="11.5" />
                                         </StackPanel>
                                     </StackPanel>
                                     <StackPanel Margin="0,0,10,4">
-                                        <TextBlock Text="Φόντο" FontSize="10.5" Foreground="#8B919A" Margin="0,0,0,3" />
+                                        <TextBlock Text="Φόντο" FontSize="10.5" Foreground="#A6B1C4" Margin="0,0,0,3" />
                                         <StackPanel Orientation="Horizontal">
                                             <Border x:Name="SwatchQRBg" Width="16" Height="26" CornerRadius="4,0,0,4" Background="#FFFFFF" BorderBrush="#36393D" BorderThickness="1,1,0,1" />
-                                            <TextBox x:Name="TxtQRBg" Text="#FFFFFF" Width="68" FontFamily="Consolas" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="5,4" FontSize="11.5" />
+                                            <TextBox x:Name="TxtQRBg" Text="#FFFFFF" Width="68" FontFamily="Consolas" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="5,4" FontSize="11.5" />
                                         </StackPanel>
                                     </StackPanel>
                                     <CheckBox x:Name="ChkQRTransparent" Content="Χωρίς φόντο" FontSize="11.5" Foreground="#E5E7EB" VerticalAlignment="Bottom" Margin="0,0,0,8" />
@@ -1758,7 +1808,7 @@ if (-not $TestOnly) {
                                 <!-- Row 5: Single-Line Compact QR Print Row (Size / ECC / Dots / Logo) -->
                                 <WrapPanel x:Name="PanelQRExtras" Orientation="Horizontal" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,8,0">
-                                        <TextBlock Text="Μέγεθος:" FontSize="11" Foreground="#8B919A" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                        <TextBlock Text="Μέγεθος:" FontSize="11" Foreground="#A6B1C4" VerticalAlignment="Center" Margin="0,0,4,0" />
                                         <ComboBox x:Name="CmbQRSizeMm" SelectedIndex="1" Width="70" FontSize="11" Padding="5,3">
                                             <ComboBoxItem Content="25 mm" Tag="25" />
                                             <ComboBoxItem Content="30 mm" Tag="30" />
@@ -1767,7 +1817,7 @@ if (-not $TestOnly) {
                                         </ComboBox>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,8,0">
-                                        <TextBlock Text="ECC:" FontSize="11" Foreground="#8B919A" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                        <TextBlock Text="ECC:" FontSize="11" Foreground="#A6B1C4" VerticalAlignment="Center" Margin="0,0,4,0" />
                                         <ComboBox x:Name="CmbQREcc" SelectedIndex="2" Width="74" FontSize="11" Padding="5,3">
                                             <ComboBoxItem Content="L (7%)" Tag="0" />
                                             <ComboBoxItem Content="M (15%)" Tag="1" />
@@ -1785,7 +1835,7 @@ if (-not $TestOnly) {
                         </Border>
 
                         <!-- RIGHT: Minimal Preview & Clean Export Bar -->
-                        <Border Grid.Column="2" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14">
+                        <Border Grid.Column="2" Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14">
                             <StackPanel>
                                 <Border Background="#D8DCE2" CornerRadius="8" Padding="14" Height="225" Margin="0,0,0,10">
                                     <Image x:Name="ImgQRPreview" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
@@ -1802,21 +1852,152 @@ if (-not $TestOnly) {
                                     <Button x:Name="BtnQRCopySvg" Content="Copy SVG" Style="{StaticResource SecondaryButton}" Margin="3" Padding="6,6" FontSize="11.5" />
                                     <Button x:Name="BtnQRCopyImg" Content="Copy PNG" Style="{StaticResource SecondaryButton}" Margin="3" Padding="6,6" FontSize="11.5" />
                                 </UniformGrid>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
                             </StackPanel>
                         </Border>
                     </Grid>
 
-                    <!-- Client Archive (Saved locally in saved_codes.json — ready for GitHub backup!) -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,10">
+
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,10">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,8">
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" Margin="12,0,0,0">
-                                    <TextBox x:Name="TxtQRClientName" Width="170" ToolTip="Όνομα πελάτη / project" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="7,4" FontSize="12" Margin="0,0,6,0" />
+                                    <TextBox x:Name="TxtQRClientName" Width="170" ToolTip="Όνομα πελάτη / project" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="7,4" FontSize="12" Margin="0,0,6,0" />
                                     <Button x:Name="BtnQRSaveClient" Content="Αποθήκευση Πελάτη" Style="{StaticResource SecondaryButton}" Padding="10,5" FontSize="11.5" />
-                                </StackPanel><TextBlock Text="Αρχείο Κωδικών Πελατών (saved_codes.json — διπλό κλικ για φόρτωση)" FontSize="12" FontWeight="SemiBold" Foreground="#C6CCD4" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </StackPanel><TextBlock Text="Αποθηκευμένοι κωδικοί · διπλό κλικ για φόρτωση" FontSize="12" FontWeight="SemiBold" Foreground="#C6CCD4" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 
                             </DockPanel>
-                            <ListView x:Name="ListQRSaved" Height="105" Background="#181A1B" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="11.5">
+                            <ListView x:Name="ListQRSaved" Height="105" Background="#181A20" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="11.5">
                                 <ListView.View>
                                     <GridView>
                                         <GridViewColumn Header="Πελάτης / Project" Width="165" DisplayMemberBinding="{Binding Client}" />
@@ -1829,7 +2010,7 @@ if (-not $TestOnly) {
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
                         <TextBlock x:Name="TxtQRStatus" Text="100% Static ISO κωδικοί — δεν λήγουν ποτέ και σκανάρονται ακαριαία σε iPhone &amp; Android!" FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
@@ -1841,7 +2022,7 @@ if (-not $TestOnly) {
                     <DockPanel Margin="0,0,0,10">
                         <Button x:Name="BtnIRRun" Content="Εκτέλεση Resize" Style="{StaticResource PrimaryButton}" DockPanel.Dock="Right" VerticalAlignment="Center" Padding="16,9" Margin="12,0,0,0" /><StackPanel>
                             <TextBlock Text="Image Resizer &amp; Converter" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                            <TextBlock Text="Drag &amp; Drop · EXIF-safe για iPhone φωτό · Σώζει πάντα σε νέο φάκελο '_resized' (0 πείραγμα στα πρωτότυπα)" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Drag &amp; Drop · EXIF-safe για iPhone φωτό · Σώζει πάντα σε νέο φάκελο '_resized' (0 πείραγμα στα πρωτότυπα)" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                         
                     </DockPanel>
@@ -1854,13 +2035,13 @@ if (-not $TestOnly) {
                             </StackPanel>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Ρίξε εδώ εικόνες ή φάκελο (Drag &amp; Drop)" FontSize="13.5" FontWeight="SemiBold" Foreground="#FC961F" />
-                                <TextBlock Text="Υποστηρίζει PNG, JPG, JPEG, BMP, GIF, TIFF" FontSize="11.5" Foreground="#8B919A" Margin="0,2,0,0" />
+                                <TextBlock Text="Υποστηρίζει PNG, JPG, JPEG, BMP, GIF, TIFF" FontSize="11.5" Foreground="#A6B1C4" Margin="0,2,0,0" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
                     <!-- Presets & Quality -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="1.3*" />
@@ -1872,7 +2053,7 @@ if (-not $TestOnly) {
                                 <ColumnDefinition Width="1*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Μέγεθος (Preset):" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
+                                <TextBlock Text="Μέγεθος (Preset):" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
                                 <ComboBox x:Name="CmbIRPreset" SelectedIndex="1" FontSize="12" Padding="6,5">
                                     <ComboBoxItem Content="Full HD (1920px max)" Tag="1920" />
                                     <ComboBoxItem Content="Web / Site (1200px max)" Tag="1200" />
@@ -1883,11 +2064,11 @@ if (-not $TestOnly) {
                                 </ComboBox>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="Custom px:" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
-                                <TextBox x:Name="TxtIRCustomPx" Text="1600" IsEnabled="False" Background="#181A1B" Foreground="#F2F4F7" BorderBrush="#36393D" BorderThickness="1" Padding="7,6" FontSize="12" />
+                                <TextBlock Text="Custom px:" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
+                                <TextBox x:Name="TxtIRCustomPx" Text="1600" IsEnabled="False" Background="#181A20" Foreground="#F2F4F7" BorderBrush="#36393D" BorderThickness="1" Padding="7,6" FontSize="12" />
                             </StackPanel>
                             <StackPanel Grid.Column="4">
-                                <TextBlock Text="Μορφή Εξόδου:" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
+                                <TextBlock Text="Μορφή Εξόδου:" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
                                 <ComboBox x:Name="CmbIRFormat" SelectedIndex="0" FontSize="12" Padding="6,5">
                                     <ComboBoxItem Content="Ίδια μορφή" Tag="ORIG" />
                                     <ComboBoxItem Content="JPG (Ελαφρύ)" Tag="JPG" />
@@ -1896,7 +2077,7 @@ if (-not $TestOnly) {
                             </StackPanel>
                             <StackPanel Grid.Column="6" VerticalAlignment="Center">
                                 <DockPanel Margin="0,0,0,4">
-                                    <TextBlock Text="Ποιότητα JPG:" FontSize="11" Foreground="#8B919A" />
+                                    <TextBlock Text="Ποιότητα JPG:" FontSize="11" Foreground="#A6B1C4" />
                                     <TextBlock x:Name="LblIRQuality" Text="85%" FontSize="11" FontWeight="Bold" Foreground="#FC961F" HorizontalAlignment="Right" />
                                 </DockPanel>
                                 <Slider x:Name="SliderIRQuality" Minimum="50" Maximum="100" Value="85" TickFrequency="5" IsSnapToTickEnabled="True" />
@@ -1904,7 +2085,7 @@ if (-not $TestOnly) {
                         </Grid>
                     </Border>
 
-                    <ListView x:Name="ListIRFiles" AllowDrop="True" Height="215" Background="#222426" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="12" Margin="0,0,0,10">
+                    <ListView x:Name="ListIRFiles" AllowDrop="True" Height="215" Background="#1E2027" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="12" Margin="0,0,0,10">
                         <ListView.View>
                             <GridView>
                                 <GridViewColumn Header="Αρχείο" Width="260" DisplayMemberBinding="{Binding Name}" />
@@ -1916,7 +2097,7 @@ if (-not $TestOnly) {
 
                     <DockPanel>
                         <Button x:Name="BtnIROpenOut" Content="Άνοιγμα _resized" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" Margin="10,0,0,0" />
-                        <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
+                        <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
                             <TextBlock x:Name="TxtIRStatus" Text="Ρίξε εικόνες και πάτα 'Εκτέλεση Resize'." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                         </Border>
                     </DockPanel>
@@ -1932,7 +2113,7 @@ if (-not $TestOnly) {
                             <Button x:Name="BtnBRApply" Content="Εφαρμογή" Style="{StaticResource PrimaryButton}" Padding="16,9" />
                         </StackPanel><StackPanel>
                             <TextBlock Text="Batch Renamer &amp; SEO Slug" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                            <TextBlock Text="Μαζική μετονομασία · Ελληνικά → καθαρά SEO URLs · Live Preview &amp; 1-Click Undo" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Μαζική μετονομασία · Ελληνικά → καθαρά SEO URLs · Live Preview &amp; 1-Click Undo" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                         
                     </DockPanel>
@@ -1947,24 +2128,24 @@ if (-not $TestOnly) {
                         </DockPanel>
                     </Border>
 
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
                         <StackPanel>
                             <UniformGrid Columns="4" Margin="-4,0,-4,8">
                                 <StackPanel Margin="4,0">
-                                    <TextBlock Text="Αναζήτηση (Find):" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
-                                    <TextBox x:Name="TxtBRFind" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="7,5" FontSize="12" />
+                                    <TextBlock Text="Αναζήτηση (Find):" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,3" />
+                                    <TextBox x:Name="TxtBRFind" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="7,5" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Margin="4,0">
-                                    <TextBlock Text="Αντικατάσταση:" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
-                                    <TextBox x:Name="TxtBRReplace" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="7,5" FontSize="12" />
+                                    <TextBlock Text="Αντικατάσταση:" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,3" />
+                                    <TextBox x:Name="TxtBRReplace" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="7,5" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Margin="4,0">
-                                    <TextBlock Text="Πρόθεμα (Prefix):" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
-                                    <TextBox x:Name="TxtBRPrefix" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="7,5" FontSize="12" />
+                                    <TextBlock Text="Πρόθεμα (Prefix):" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,3" />
+                                    <TextBox x:Name="TxtBRPrefix" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="7,5" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Margin="4,0">
-                                    <TextBlock Text="Επίθεμα (Suffix):" FontSize="11" Foreground="#8B919A" Margin="0,0,0,3" />
-                                    <TextBox x:Name="TxtBRSuffix" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="7,5" FontSize="12" />
+                                    <TextBlock Text="Επίθεμα (Suffix):" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,3" />
+                                    <TextBox x:Name="TxtBRSuffix" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="7,5" FontSize="12" />
                                 </StackPanel>
                             </UniformGrid>
                             <WrapPanel>
@@ -1974,7 +2155,7 @@ if (-not $TestOnly) {
                         </StackPanel>
                     </Border>
 
-                    <ListView x:Name="ListBRPreview" AllowDrop="True" Height="220" Background="#222426" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="12" Margin="0,0,0,10">
+                    <ListView x:Name="ListBRPreview" AllowDrop="True" Height="220" Background="#1E2027" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="12" Margin="0,0,0,10">
                         <ListView.View>
                             <GridView>
                                 <GridViewColumn Header="Παλιό Όνομα" Width="255" DisplayMemberBinding="{Binding OldName}" />
@@ -1984,7 +2165,7 @@ if (-not $TestOnly) {
                         </ListView.View>
                     </ListView>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
                         <TextBlock x:Name="TxtBRStatus" Text="Παράδειγμα SEO Slug: 'Φωτογραφία Προϊόντος 01.JPG' → 'fotografia-proiontos-01.jpg'." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
@@ -2002,7 +2183,7 @@ if (-not $TestOnly) {
 
                 <StackPanel Grid.Row="0" Margin="0,0,0,10">
                     <TextBlock Text="File Locksmith" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                    <TextBlock Text="Δες ποιο πρόγραμμα κρατάει κλειδωμένο ένα αρχείο που δεν σβήνεται (Windows Restart Manager API)" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" />
+                    <TextBlock Text="Δες ποιο πρόγραμμα κρατάει κλειδωμένο ένα αρχείο που δεν σβήνεται (Windows Restart Manager API)" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" />
                 </StackPanel>
 
                 <Border x:Name="ZoneFLDrop" Grid.Row="1" AllowDrop="True" Background="#24211D" BorderBrush="#FC961F" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
@@ -2014,10 +2195,10 @@ if (-not $TestOnly) {
 
                 <DockPanel Grid.Row="2" Margin="0,0,0,10">
                     <Button x:Name="BtnFLScan" Content="Έλεγχος" Style="{StaticResource PrimaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="16,7" />
-                    <TextBox x:Name="TxtFLPath" Background="#222426" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="9,7" FontSize="12.5" />
+                    <TextBox x:Name="TxtFLPath" Background="#1E2027" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="9,7" FontSize="12.5" />
                 </DockPanel>
 
-                <ListView x:Name="ListFLLocks" Grid.Row="3" AllowDrop="True" Background="#222426" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="12.5">
+                <ListView x:Name="ListFLLocks" Grid.Row="3" AllowDrop="True" Background="#1E2027" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="12.5">
                     <ListView.View>
                         <GridView>
                             <GridViewColumn Header="Διεργασία" Width="190" DisplayMemberBinding="{Binding ProcessName}" />
@@ -2030,8 +2211,8 @@ if (-not $TestOnly) {
 
                 <DockPanel Grid.Row="4" Margin="0,10,0,0">
                     <Button x:Name="BtnFLKill" Content="Τερματισμός &amp; Ξεκλείδωμα" Style="{StaticResource DangerButton}" DockPanel.Dock="Right" Margin="10,0,0,0" />
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
-                        <TextBlock x:Name="TxtFLStatus" Text="Επίλεξε ένα αρχείο για να δεις αν το κλειδώνει κάποια διεργασία." FontSize="11.5" Foreground="#8B919A" TextWrapping="Wrap" />
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
+                        <TextBlock x:Name="TxtFLStatus" Text="Επίλεξε ένα αρχείο για να δεις αν το κλειδώνει κάποια διεργασία." FontSize="11.5" Foreground="#A6B1C4" TextWrapping="Wrap" />
                     </Border>
                 </DockPanel>
             </Grid>
@@ -2050,12 +2231,12 @@ if (-not $TestOnly) {
                         <Button x:Name="BtnAOTRefresh" Style="{StaticResource IconButton}" ToolTip="Ανανέωση" VerticalAlignment="Center"><Path Data="M 12.2 7 A 5.2 5.2 0 1 1 10.6 3.3 M 11.2 1.2 L 11.2 4.4 L 8.0 4.4" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" /></Button>
                     </StackPanel><StackPanel>
                         <TextBlock Text="Always On Top (Καρφίτσωμα Παραθύρων)" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                        <TextBlock Text="Κράτησε οποιοδήποτε παράθυρο μόνιμα μπροστά από τα άλλα με 1 κλικ (0 MB στο παρασκήνιο)" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="Κράτησε οποιοδήποτε παράθυρο μόνιμα μπροστά από τα άλλα με 1 κλικ (0 MB στο παρασκήνιο)" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                     
                 </DockPanel>
 
-                <ListView x:Name="ListAOTWindows" Grid.Row="1" Background="#222426" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="12.5">
+                <ListView x:Name="ListAOTWindows" Grid.Row="1" Background="#1E2027" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="12.5">
                     <ListView.View>
                         <GridView>
                             <GridViewColumn Header="Κατάσταση" Width="95" DisplayMemberBinding="{Binding Status}" />
@@ -2067,7 +2248,7 @@ if (-not $TestOnly) {
 
                 <DockPanel Grid.Row="2" Margin="0,12,0,0">
                     <Button x:Name="BtnAOTToggle" Content="Pin / Unpin Επιλεγμένου" Style="{StaticResource PrimaryButton}" DockPanel.Dock="Right" Margin="10,0,0,0" />
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
                         <TextBlock x:Name="TxtAOTStatus" Text="Επίλεξε ένα παράθυρο (ή διπλό κλικ) για Pin / Unpin." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                     </Border>
                 </DockPanel>
@@ -2079,57 +2260,57 @@ if (-not $TestOnly) {
                     <DockPanel Margin="0,0,0,10">
                         <Button x:Name="BtnHubRefresh" Style="{StaticResource IconButton}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="Ανανέωση"><Path Data="M 12.2 7 A 5.2 5.2 0 1 1 10.6 3.3 M 11.2 1.2 L 11.2 4.4 L 8.0 4.4" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" /></Button><StackPanel>
                             <TextBlock Text="My Hub — Γρήγορες Ενέργειες &amp; Εργαλεία" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                            <TextBlock Text="Γρήγορος καθαρισμός RAM, Firefox Cache &amp; αυτόματος εντοπισμός προσωπικών scripts" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Γρήγορος καθαρισμός RAM, Firefox Cache &amp; αυτόματος εντοπισμός προσωπικών scripts" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                         
                     </DockPanel>
 
                     <!-- Card 1: Clean RAM Now -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="15" Margin="0,4,0,10">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="15" Margin="0,4,0,10">
                         <DockPanel>
                             <Button x:Name="BtnHubCleanRam" Content="Clean RAM Τώρα" Style="{StaticResource PrimaryButton}" DockPanel.Dock="Right" MinWidth="165" VerticalAlignment="Center" />
                             <StackPanel Margin="0,0,12,0">
                                 <TextBlock Text="Καθαρισμός RAM (Working Set Purge)" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                <TextBlock x:Name="TxtHubRamInfo" Text="Έλεγχος RAM..." FontSize="11.5" Foreground="#8B919A" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="TxtHubRamInfo" Text="Έλεγχος RAM..." FontSize="11.5" Foreground="#A6B1C4" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
                     <!-- Card 2: Firefox Cache Clean & Restart -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="15" Margin="0,0,0,10">
                         <DockPanel>
                             <Button x:Name="BtnHubCleanFF" Content="Clean &amp; Restart FF" Style="{StaticResource EmeraldButton}" DockPanel.Dock="Right" MinWidth="165" VerticalAlignment="Center" />
                             <StackPanel Margin="0,0,12,0">
                                 <TextBlock Text="Καθαρισμός Firefox Cache &amp; Επανεκκίνηση" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                                <TextBlock x:Name="TxtHubFFInfo" Text="Έλεγχος Firefox..." FontSize="11.5" Foreground="#8B919A" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="TxtHubFFInfo" Text="Έλεγχος Firefox..." FontSize="11.5" Foreground="#A6B1C4" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
-                    <!-- Card 3: Local Master Backup (auto-hides on PCs without local backup script) -->
-                    <Border x:Name="CardHubBackup" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="15" Margin="0,0,0,10">
-                        <DockPanel>
-                            <Button x:Name="BtnHubRunBackup" Content="Backup Τώρα (H:)" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" MinWidth="165" VerticalAlignment="Center" />
-                            <StackPanel Margin="0,0,12,0">
-                                <TextBlock Text="NillyGraphics Works — Master ZIP Backup (H:)" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                <TextBlock x:Name="TxtHubBackupInfo" Text="Έλεγχος Backup..." FontSize="11.5" Foreground="#8B919A" Margin="0,3,0,0" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
 
-                    <!-- Card 4: G-Phonor Voice-to-Text (auto-hides on PCs without G-Phonor) -->
-                    <Border x:Name="CardHubGPhonor" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="15" Margin="0,0,0,12">
-                        <DockPanel>
-                            <Button x:Name="BtnHubToggleGPhonor" Content="Εκκίνηση G-Phonor" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" MinWidth="165" VerticalAlignment="Center" />
-                            <StackPanel Margin="0,0,12,0">
-                                <TextBlock Text="G-Phonor (Φωνητική Πληκτρολόγηση)" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                <TextBlock x:Name="TxtHubGPhonorInfo" Text="Έλεγχος G-Phonor..." FontSize="11.5" Foreground="#8B919A" Margin="0,3,0,0" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="11">
-                        <TextBlock x:Name="TxtHubStatus" Text="Όλα τα προσωπικά σου scripts &amp; γρήγορες ενέργειες σε ένα σημείο (0 MB background RAM)." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="11">
+                        <TextBlock x:Name="TxtHubStatus" Text="Γρήγορες ενέργειες για τη μνήμη και τον Firefox." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
             </ScrollViewer>
@@ -2149,12 +2330,12 @@ if (-not $TestOnly) {
                         <Button x:Name="BtnHWRefresh" Style="{StaticResource IconButton}" ToolTip="Ανανέωση" VerticalAlignment="Center"><Path Data="M 12.2 7 A 5.2 5.2 0 1 1 10.6 3.3 M 11.2 1.2 L 11.2 4.4 L 8.0 4.4" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" /></Button>
                     </StackPanel><StackPanel>
                         <TextBlock Text="Hardware &amp; Specs (CPU-Z / GPU-Z)" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                        <TextBlock Text="Πλήρης αντικατάσταση CPU-Z &amp; GPU-Z · CPU/Cache/Stepping, RAM SPD &amp; Channels, GPU VRAM/VBIOS/PCIe, SSD SMART &amp; IP" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="Πλήρης αντικατάσταση CPU-Z &amp; GPU-Z · CPU/Cache/Stepping, RAM SPD &amp; Channels, GPU VRAM/VBIOS/PCIe, SSD SMART &amp; IP" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                     
                 </DockPanel>
 
-                <ListView x:Name="ListHWSpecs" Grid.Row="1" Background="#222426" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="12">
+                <ListView x:Name="ListHWSpecs" Grid.Row="1" Background="#1E2027" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="12">
                     <ListView.View>
                         <GridView>
                             <GridViewColumn Header="Κατηγορία" Width="90" DisplayMemberBinding="{Binding Category}" />
@@ -2164,7 +2345,7 @@ if (-not $TestOnly) {
                     </ListView.View>
                 </ListView>
 
-                <Border Grid.Row="2" Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
+                <Border Grid.Row="2" Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
                     <TextBlock x:Name="TxtHWStatus" Text="Ανάγνωση υλικού..." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                 </Border>
             </Grid>
@@ -2175,7 +2356,7 @@ if (-not $TestOnly) {
                     <DockPanel Margin="0,0,0,10">
                         <Button x:Name="BtnPdfBuild" Content="Δημιουργία PDF" Style="{StaticResource PrimaryButton}" DockPanel.Dock="Right" VerticalAlignment="Center" Padding="16,9" Margin="12,0,0,0" /><StackPanel>
                             <TextBlock Text="Images → PDF Creator" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                            <TextBlock Text="Φτιάξε πολυσέλιδα PDF από εικόνες/μακέτες (100% native — χωρίς βαρύ PDF editor)" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Φτιάξε πολυσέλιδα PDF από εικόνες/μακέτες (100% native — χωρίς βαρύ PDF editor)" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                         
                     </DockPanel>
@@ -2190,7 +2371,7 @@ if (-not $TestOnly) {
                         </DockPanel>
                     </Border>
 
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -2200,7 +2381,7 @@ if (-not $TestOnly) {
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Μέγεθος Σελίδας:" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
+                                <TextBlock Text="Μέγεθος Σελίδας:" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
                                 <ComboBox x:Name="CmbPdfPage" SelectedIndex="0" FontSize="12" Padding="6,5">
                                     <ComboBoxItem Content="A4 Κάθετο (Portrait)" Tag="A4P" />
                                     <ComboBoxItem Content="A4 Οριζόντιο (Landscape)" Tag="A4L" />
@@ -2208,7 +2389,7 @@ if (-not $TestOnly) {
                                 </ComboBox>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="Ποιότητα PDF:" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
+                                <TextBlock Text="Ποιότητα PDF:" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
                                 <ComboBox x:Name="CmbPdfQuality" SelectedIndex="1" FontSize="12" Padding="6,5">
                                     <ComboBoxItem Content="Εκτύπωση (95% — Μεγαλύτερο)" Tag="95" />
                                     <ComboBoxItem Content="Ισορροπημένο (85% — Ιδανικό)" Tag="85" />
@@ -2222,7 +2403,7 @@ if (-not $TestOnly) {
                         </Grid>
                     </Border>
 
-                    <ListView x:Name="ListPdfFiles" AllowDrop="True" Height="220" Background="#222426" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="12" Margin="0,0,0,10">
+                    <ListView x:Name="ListPdfFiles" AllowDrop="True" Height="220" Background="#1E2027" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="12" Margin="0,0,0,10">
                         <ListView.View>
                             <GridView>
                                 <GridViewColumn Header="Σελίδα" Width="70" DisplayMemberBinding="{Binding Page}" />
@@ -2233,7 +2414,7 @@ if (-not $TestOnly) {
                         </ListView.View>
                     </ListView>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
                         <TextBlock x:Name="TxtPdfStatus" Text="Ρίξε εικόνες, βάλε τες στη σειρά και πάτα 'Δημιουργία PDF'." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
@@ -2245,21 +2426,21 @@ if (-not $TestOnly) {
                     <DockPanel Margin="0,0,0,10">
                         <Button x:Name="BtnQNSaveScratch" Content="Αποθήκευση Σημειώσεων" Style="{StaticResource PrimaryButton}" DockPanel.Dock="Right" VerticalAlignment="Center" Padding="15,8" Margin="12,0,0,0" /><StackPanel>
                             <TextBlock Text="Quick Notes &amp; Client Snippets" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                            <TextBlock Text="Ελαφριά αντικατάσταση Sticky Notes · Ιδιωτική τοπική αποθήκευση (notes.json, εκτός GitHub)" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Κείμενα και αποσπάσματα για γρήγορη αντιγραφή" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                         
                     </DockPanel>
 
                     <!-- Scratchpad -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,2,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,2,0,12">
                         <StackPanel>
                             <TextBlock Text="Γρήγορες Σημειώσεις (Scratchpad):" FontSize="12" FontWeight="SemiBold" Foreground="#C6CCD4" Margin="0,0,0,6" />
-                            <TextBox x:Name="TxtQNScratch" Height="130" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="10,8" FontSize="12.5" />
+                            <TextBox x:Name="TxtQNScratch" Height="130" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="10,8" FontSize="12.5" />
                         </StackPanel>
                     </Border>
 
                     <!-- Reusable 1-Click Snippets -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,10">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,10">
                         <StackPanel>
                             <TextBlock Text="Έτοιμα Snippets (ΑΦΜ, IBAN, Υπογραφή, SEO — διπλό κλικ για Copy):" FontSize="12" FontWeight="SemiBold" Foreground="#C6CCD4" Margin="0,0,0,8" />
                             <Grid Margin="0,0,0,8">
@@ -2270,12 +2451,12 @@ if (-not $TestOnly) {
                                     <ColumnDefinition Width="8" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox x:Name="TxtQNSnipTitle" Grid.Column="0" ToolTip="Τίτλος (π.χ. IBAN / Υπογραφή)" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" />
-                                <TextBox x:Name="TxtQNSnipBody" Grid.Column="2" ToolTip="Κείμενο προς αντιγραφή" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" />
+                                <TextBox x:Name="TxtQNSnipTitle" Grid.Column="0" ToolTip="Τίτλος (π.χ. IBAN / Υπογραφή)" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" />
+                                <TextBox x:Name="TxtQNSnipBody" Grid.Column="2" ToolTip="Κείμενο προς αντιγραφή" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" />
                                 <Button x:Name="BtnQNAddSnip" Grid.Column="4" Content="+ Προσθήκη" Style="{StaticResource EmeraldButton}" Padding="13,6" FontSize="12" />
                             </Grid>
 
-                            <ListView x:Name="ListQNSnippets" Height="155" Background="#181A1B" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="12" Margin="0,0,0,8">
+                            <ListView x:Name="ListQNSnippets" Height="155" Background="#181A20" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="12" Margin="0,0,0,8">
                                 <ListView.View>
                                     <GridView>
                                         <GridViewColumn Header="Τίτλος" Width="180" DisplayMemberBinding="{Binding Title}" />
@@ -2291,8 +2472,8 @@ if (-not $TestOnly) {
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
-                        <TextBlock x:Name="TxtQNStatus" Text="Οι σημειώσεις σου αποθηκεύονται μόνο τοπικά στο PC σου (notes.json)." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
+                        <TextBlock x:Name="TxtQNStatus" Text="$script:storageLabel" FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
             </ScrollViewer>
@@ -2307,12 +2488,12 @@ if (-not $TestOnly) {
                             <Button x:Name="BtnGPResetCirc" Content="Μηδενισμός" Style="{StaticResource SecondaryButton}" Padding="10,7" />
                         </StackPanel><StackPanel>
                             <TextBlock Text="Gamepad / Controller Tester (Native XInput)" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                            <TextBlock Text="Πανάλαφρος έλεγχος Stick Drift, Circularity %, Triggers (LT/RT), κουμπιών, μπαταρίας &amp; δόνησης (0% CPU όταν είναι κλειστό)" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Πανάλαφρος έλεγχος Stick Drift, Circularity %, Triggers (LT/RT), κουμπιών, μπαταρίας &amp; δόνησης (0% CPU όταν είναι κλειστό)" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                         
                     </DockPanel>
 
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
                         <TextBlock x:Name="TxtGPStatus" Text="Αναζήτηση χειριστηρίου..." FontSize="12.5" FontWeight="SemiBold" Foreground="#60A5FA" TextWrapping="Wrap" />
                     </Border>
 
@@ -2327,61 +2508,61 @@ if (-not $TestOnly) {
                         </Grid.ColumnDefinitions>
 
                         <!-- Left Stick Radar -->
-                        <Border Grid.Column="0" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14">
+                        <Border Grid.Column="0" Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14">
                             <StackPanel HorizontalAlignment="Center">
                                 <TextBlock Text="Left Stick (LS)" FontSize="12.5" FontWeight="SemiBold" Foreground="#E5E7EB" HorizontalAlignment="Center" Margin="0,0,0,8" />
-                                <Canvas Width="150" Height="150" Background="#181A1B">
+                                <Canvas Width="150" Height="150" Background="#181A20">
                                     <Ellipse Width="124" Height="124" Canvas.Left="13" Canvas.Top="13" Stroke="#36393D" StrokeThickness="1.5" />
-                                    <Line X1="75" Y1="10" X2="75" Y2="140" Stroke="#2C2F33" StrokeThickness="1" />
-                                    <Line X1="10" Y1="75" X2="140" Y2="75" Stroke="#2C2F33" StrokeThickness="1" />
+                                    <Line X1="75" Y1="10" X2="75" Y2="140" Stroke="#343945" StrokeThickness="1" />
+                                    <Line X1="10" Y1="75" X2="140" Y2="75" Stroke="#343945" StrokeThickness="1" />
                                     <Polyline x:Name="PolyGPLeft" Stroke="#FC961F" StrokeThickness="1.5" Opacity="0.65" />
                                     <Ellipse x:Name="DotGPLeft" Width="12" Height="12" Canvas.Left="69" Canvas.Top="69" Fill="#FC961F" Stroke="#FFFFFF" StrokeThickness="1.5" />
                                 </Canvas>
                                 <TextBlock x:Name="TxtGPLeftXY" Text="X: 0.000   Y: 0.000" FontFamily="Consolas" FontSize="11.5" Foreground="#E5E7EB" HorizontalAlignment="Center" Margin="0,8,0,2" />
-                                <TextBlock x:Name="TxtGPLeftDrift" Text="Κέντρο OK" FontSize="11" Foreground="#8B919A" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="TxtGPLeftDrift" Text="Κέντρο OK" FontSize="11" Foreground="#A6B1C4" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Border>
 
                         <!-- Right Stick Radar -->
-                        <Border Grid.Column="2" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14">
+                        <Border Grid.Column="2" Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14">
                             <StackPanel HorizontalAlignment="Center">
                                 <TextBlock Text="Right Stick (RS)" FontSize="12.5" FontWeight="SemiBold" Foreground="#E5E7EB" HorizontalAlignment="Center" Margin="0,0,0,8" />
-                                <Canvas Width="150" Height="150" Background="#181A1B">
+                                <Canvas Width="150" Height="150" Background="#181A20">
                                     <Ellipse Width="124" Height="124" Canvas.Left="13" Canvas.Top="13" Stroke="#36393D" StrokeThickness="1.5" />
-                                    <Line X1="75" Y1="10" X2="75" Y2="140" Stroke="#2C2F33" StrokeThickness="1" />
-                                    <Line X1="10" Y1="75" X2="140" Y2="75" Stroke="#2C2F33" StrokeThickness="1" />
+                                    <Line X1="75" Y1="10" X2="75" Y2="140" Stroke="#343945" StrokeThickness="1" />
+                                    <Line X1="10" Y1="75" X2="140" Y2="75" Stroke="#343945" StrokeThickness="1" />
                                     <Polyline x:Name="PolyGPRight" Stroke="#4ADE80" StrokeThickness="1.5" Opacity="0.65" />
                                     <Ellipse x:Name="DotGPRight" Width="12" Height="12" Canvas.Left="69" Canvas.Top="69" Fill="#4ADE80" Stroke="#FFFFFF" StrokeThickness="1.5" />
                                 </Canvas>
                                 <TextBlock x:Name="TxtGPRightXY" Text="X: 0.000   Y: 0.000" FontFamily="Consolas" FontSize="11.5" Foreground="#E5E7EB" HorizontalAlignment="Center" Margin="0,8,0,2" />
-                                <TextBlock x:Name="TxtGPRightDrift" Text="Κέντρο OK" FontSize="11" Foreground="#8B919A" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="TxtGPRightDrift" Text="Κέντρο OK" FontSize="11" Foreground="#A6B1C4" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Border>
 
                         <!-- Analog Triggers -->
-                        <Border Grid.Column="4" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14">
+                        <Border Grid.Column="4" Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Αναλογικές Σκανδάλες" FontSize="12.5" FontWeight="SemiBold" Foreground="#E5E7EB" Margin="0,0,0,14" />
                                 <DockPanel Margin="0,0,0,5">
-                                    <TextBlock x:Name="TxtGPLT" Text="0 / 255" FontFamily="Consolas" FontSize="11.5" Foreground="#FC961F" DockPanel.Dock="Right" HorizontalAlignment="Right" Margin="12,0,0,0" /><TextBlock Text="Left Trigger (LT)" FontSize="11.5" Foreground="#8B919A" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="TxtGPLT" Text="0 / 255" FontFamily="Consolas" FontSize="11.5" Foreground="#FC961F" DockPanel.Dock="Right" HorizontalAlignment="Right" Margin="12,0,0,0" /><TextBlock Text="Left Trigger (LT)" FontSize="11.5" Foreground="#A6B1C4" TextWrapping="Wrap" />
                                     
                                 </DockPanel>
-                                <ProgressBar x:Name="BarGPLT" Minimum="0" Maximum="255" Value="0" Height="14" Background="#181A1B" Foreground="#FC961F" BorderBrush="#36393D" Margin="0,0,0,18" />
+                                <ProgressBar x:Name="BarGPLT" Minimum="0" Maximum="255" Value="0" Height="14" Background="#181A20" Foreground="#FC961F" BorderBrush="#36393D" Margin="0,0,0,18" />
 
                                 <DockPanel Margin="0,0,0,5">
-                                    <TextBlock x:Name="TxtGPRT" Text="0 / 255" FontFamily="Consolas" FontSize="11.5" Foreground="#4ADE80" DockPanel.Dock="Right" HorizontalAlignment="Right" Margin="12,0,0,0" /><TextBlock Text="Right Trigger (RT)" FontSize="11.5" Foreground="#8B919A" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="TxtGPRT" Text="0 / 255" FontFamily="Consolas" FontSize="11.5" Foreground="#4ADE80" DockPanel.Dock="Right" HorizontalAlignment="Right" Margin="12,0,0,0" /><TextBlock Text="Right Trigger (RT)" FontSize="11.5" Foreground="#A6B1C4" TextWrapping="Wrap" />
                                     
                                 </DockPanel>
-                                <ProgressBar x:Name="BarGPRT" Minimum="0" Maximum="255" Value="0" Height="14" Background="#181A1B" Foreground="#4ADE80" BorderBrush="#36393D" Margin="0,0,0,14" />
-                                <TextBlock Text="Tip: Κάνε 1 πλήρη κύκλο με κάθε stick για μέτρηση Circularity %." FontSize="10.8" Foreground="#6C727A" TextWrapping="Wrap" />
+                                <ProgressBar x:Name="BarGPRT" Minimum="0" Maximum="255" Value="0" Height="14" Background="#181A20" Foreground="#4ADE80" BorderBrush="#36393D" Margin="0,0,0,14" />
+                                <TextBlock Text="Tip: Κάνε 1 πλήρη κύκλο με κάθε stick για μέτρηση Circularity %." FontSize="10.8" Foreground="#95A0B4" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                     </Grid>
 
                     <!-- 14 Digital Buttons Matrix -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14">
                         <StackPanel>
-                            <TextBlock Text="Κουμπιά &amp; D-Pad (ανάβουν ζωντανά με κάθε πάτημα):" FontSize="12" Foreground="#8B919A" Margin="0,0,0,10" />
+                            <TextBlock Text="Κουμπιά &amp; D-Pad (ανάβουν ζωντανά με κάθε πάτημα):" FontSize="12" Foreground="#A6B1C4" Margin="0,0,0,10" />
                             <WrapPanel x:Name="WrapGPButtons" />
                         </StackPanel>
                     </Border>
@@ -2394,14 +2575,14 @@ if (-not $TestOnly) {
                     <DockPanel Margin="0,0,0,10">
                         <Button x:Name="BtnPDCopy" Content="Copy Διαστάσεις" Style="{StaticResource PrimaryButton}" DockPanel.Dock="Right" VerticalAlignment="Center" Padding="15,8" Margin="12,0,0,0" /><StackPanel>
                             <TextBlock Text="Print, DPI &amp; Social Sizes Calculator" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                            <TextBlock Text="Άμεση μετατροπή mm / cm ↔ px (72 / 150 / 300 / 600 DPI) + Bleed (+3mm / +5mm) + Aspect Ratio" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Άμεση μετατροπή mm / cm ↔ px (72 / 150 / 300 / 600 DPI) + Bleed (+3mm / +5mm) + Aspect Ratio" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                         
                     </DockPanel>
 
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,2,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,2,0,12">
                         <StackPanel>
-                            <TextBlock Text="Έτοιμο Preset (Εκτύπωση &amp; Social Media):" FontSize="11.5" Foreground="#8B919A" Margin="0,0,0,5" />
+                            <TextBlock Text="Έτοιμο Preset (Εκτύπωση &amp; Social Media):" FontSize="11.5" Foreground="#A6B1C4" Margin="0,0,0,5" />
                             <ComboBox x:Name="CmbPDPreset" FontSize="12.5" Padding="8,6" Margin="0,0,0,12" />
 
                             <Grid>
@@ -2420,19 +2601,19 @@ if (-not $TestOnly) {
                                 </Grid.ColumnDefinitions>
 
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Πλάτος (W):" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
-                                    <TextBox x:Name="TxtPDWidth" Text="210" FontFamily="Consolas" FontSize="13.5" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" />
+                                    <TextBlock Text="Πλάτος (W):" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
+                                    <TextBox x:Name="TxtPDWidth" Text="210" FontFamily="Consolas" FontSize="13.5" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" />
                                 </StackPanel>
 
                                 <Button x:Name="BtnPDSwap" Grid.Column="2" ToolTip="Εναλλαγή Πλάτους / Ύψους" Style="{StaticResource IconButton}" VerticalAlignment="Bottom"><Path Data="M 2 4.5 L 12 4.5 M 9.5 2 L 12 4.5 L 9.5 7 M 12 9.5 L 2 9.5 M 4.5 7 L 2 9.5 L 4.5 12" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" VerticalAlignment="Center" /></Button>
 
                                 <StackPanel Grid.Column="4">
-                                    <TextBlock Text="Ύψος (H):" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
-                                    <TextBox x:Name="TxtPDHeight" Text="297" FontFamily="Consolas" FontSize="13.5" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" />
+                                    <TextBlock Text="Ύψος (H):" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
+                                    <TextBox x:Name="TxtPDHeight" Text="297" FontFamily="Consolas" FontSize="13.5" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" />
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="6">
-                                    <TextBlock Text="Μονάδα:" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
+                                    <TextBlock Text="Μονάδα:" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
                                     <ComboBox x:Name="CmbPDUnit" SelectedIndex="0" FontSize="12.5" Padding="6,6">
                                         <ComboBoxItem Content="mm" Tag="mm" />
                                         <ComboBoxItem Content="cm" Tag="cm" />
@@ -2441,7 +2622,7 @@ if (-not $TestOnly) {
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="8">
-                                    <TextBlock Text="Ανάλυση (DPI):" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
+                                    <TextBlock Text="Ανάλυση (DPI):" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
                                     <ComboBox x:Name="CmbPDDpi" SelectedIndex="2" FontSize="12.5" Padding="6,6">
                                         <ComboBoxItem Content="72 DPI" Tag="72" />
                                         <ComboBoxItem Content="150 DPI" Tag="150" />
@@ -2451,7 +2632,7 @@ if (-not $TestOnly) {
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="10">
-                                    <TextBlock Text="Bleed (Ξάκρισμα):" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
+                                    <TextBlock Text="Bleed (Ξάκρισμα):" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
                                     <ComboBox x:Name="CmbPDBleed" SelectedIndex="1" FontSize="12.5" Padding="6,6">
                                         <ComboBoxItem Content="0 mm" Tag="0" />
                                         <ComboBoxItem Content="+3 mm" Tag="3" />
@@ -2464,25 +2645,25 @@ if (-not $TestOnly) {
 
                     <!-- Live Output Cards -->
                     <UniformGrid Columns="2" Margin="-5,0,-5,12">
-                        <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="5">
+                        <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="5">
                             <StackPanel>
                                 <TextBlock Text="ΤΕΛΙΚΕΣ ΔΙΑΣΤΑΣΕΙΣ PIXELS" FontSize="10.5" FontWeight="Bold" Foreground="#FC961F" />
                                 <TextBlock x:Name="ValPDPixels" Text="--" FontFamily="Consolas" FontSize="15.5" FontWeight="Bold" Foreground="#F2F4F7" Margin="0,5,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
-                        <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="5">
+                        <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="5">
                             <StackPanel>
                                 <TextBlock Text="ΦΥΣΙΚΟ ΜΕΓΕΘΟΣ ΕΚΤΥΠΩΣΗΣ" FontSize="10.5" FontWeight="Bold" Foreground="#4ADE80" />
                                 <TextBlock x:Name="ValPDMm" Text="--" FontFamily="Consolas" FontSize="14.5" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,5,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
-                        <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="5">
+                        <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="5">
                             <StackPanel>
                                 <TextBlock Text="ΜΕ BLEED (ΓΙΑ ΤΥΠΟΓΡΑΦΕΙΟ)" FontSize="10.5" FontWeight="Bold" Foreground="#60A5FA" />
                                 <TextBlock x:Name="ValPDBleed" Text="--" FontFamily="Consolas" FontSize="13.5" FontWeight="SemiBold" Foreground="#FDE68A" Margin="0,5,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
-                        <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="5">
+                        <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="5">
                             <StackPanel>
                                 <TextBlock Text="ASPECT RATIO &amp; MEGAPIXELS" FontSize="10.5" FontWeight="Bold" Foreground="#A78BFA" />
                                 <TextBlock x:Name="ValPDRatio" Text="--" FontFamily="Consolas" FontSize="14.5" FontWeight="SemiBold" Foreground="#F2F4F7" Margin="0,5,0,0" TextWrapping="Wrap" />
@@ -2491,18 +2672,18 @@ if (-not $TestOnly) {
                     </UniformGrid>
 
                     <!-- Proportional Resize Helper -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,10">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,10">
                         <DockPanel>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="Αναλογική κλίμακα — Αν το νέο Πλάτος είναι:" FontSize="12" Foreground="#C6CCD4" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <TextBox x:Name="TxtPDScaleW" Width="90" Text="1080" FontFamily="Consolas" FontSize="13" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" />
+                                <TextBox x:Name="TxtPDScaleW" Width="90" Text="1080" FontFamily="Consolas" FontSize="13" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" />
                             </StackPanel>
                             <TextBlock x:Name="TxtPDScaleRes" Text="—" FontFamily="Consolas" FontSize="13.5" FontWeight="Bold" Foreground="#FC961F" HorizontalAlignment="Right" VerticalAlignment="Center" />
                         </DockPanel>
                     </Border>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
-                        <TextBlock x:Name="TxtPDStatus" Text="Tip: 300 DPI + 3mm Bleed είναι το στάνταρ για κάρτες, flyers &amp; έντυπα · 150 DPI για banners/roll-ups." FontSize="11.5" Foreground="#8B919A" TextWrapping="Wrap" />
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
+                        <TextBlock x:Name="TxtPDStatus" Text="Tip: 300 DPI + 3mm Bleed είναι το στάνταρ για κάρτες, flyers &amp; έντυπα · 150 DPI για banners/roll-ups." FontSize="11.5" Foreground="#A6B1C4" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
             </ScrollViewer>
@@ -2518,7 +2699,7 @@ if (-not $TestOnly) {
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="Nilly QuickSnap &amp; Pixel Ruler" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                            <TextBlock Text="Εφεδρικό Snipping Tool (Ctrl+Alt+S · 0 MB RAM) με Βέλος, Πλαίσιο, Στυλό, Marker, Blur &amp; Pixel Ruler — το Win+Shift+S μένει 100% ανέπαφο!" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Εφεδρικό Snipping Tool (Ctrl+Alt+S · 0 MB RAM) με Βέλος, Πλαίσιο, Στυλό, Marker, Blur &amp; Pixel Ruler — το Win+Shift+S μένει 100% ανέπαφο!" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </DockPanel>
 
@@ -2529,7 +2710,7 @@ if (-not $TestOnly) {
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,10">
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" Margin="12,0,0,0">
@@ -2539,13 +2720,13 @@ if (-not $TestOnly) {
                                 </StackPanel><TextBlock x:Name="TxtPRDims" Text="Καμία μέτρηση ακόμα — πάτα 'Μέτρηση &amp; Λήψη Οθόνης' και σύρε με το ποντίκι." FontFamily="Consolas" FontSize="13" FontWeight="SemiBold" Foreground="#FC961F" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 
                             </DockPanel>
-                            <Border Background="#181A1B" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" MinHeight="270" MaxHeight="360" Padding="8">
+                            <Border Background="#181A20" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" MinHeight="270" MaxHeight="360" Padding="8">
                                 <Image x:Name="ImgPRPreview" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                             </Border>
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
                         <TextBlock x:Name="TxtPRStatus" Text="0 MB background RAM · Esc ή Δεξί κλικ για ακύρωση κατά την επιλογή περιοχής." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
@@ -2560,32 +2741,32 @@ if (-not $TestOnly) {
                             <Button x:Name="BtnSEOCopyMeta" Content="Copy HTML Meta" Style="{StaticResource PrimaryButton}" Padding="14,8" />
                         </StackPanel><StackPanel>
                             <TextBlock Text="SEO, Text &amp; Password Toolkit" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                            <TextBlock Text="Google SERP Title/Meta Checker · Greek → SEO Slug · Plain Text Cleaner · Crypto Password Generator" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Google SERP Title/Meta Checker · Greek → SEO Slug · Plain Text Cleaner · Crypto Password Generator" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                         
                     </DockPanel>
 
                     <!-- Google SERP Checker Card -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,2,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,2,0,12">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,4">
                                 <TextBlock Text="SEO Title (ιδανικά έως 60 χαρακτήρες):" FontSize="11.5" Foreground="#C6CCD4" />
                                 <TextBlock x:Name="LblSEOTitleCount" Text="0 / 60 chars" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" HorizontalAlignment="Right" Foreground="#4ADE80" />
                             </DockPanel>
-                            <TextBox x:Name="TxtSEOTitle" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12.5" />
-                            <ProgressBar x:Name="BarSEOTitle" Height="4" Minimum="0" Maximum="80" Value="0" Background="#2C2F33" Foreground="#FC961F" BorderThickness="0" Margin="0,4,0,10" />
+                            <TextBox x:Name="TxtSEOTitle" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12.5" />
+                            <ProgressBar x:Name="BarSEOTitle" Height="4" Minimum="0" Maximum="80" Value="0" Background="#343945" Foreground="#FC961F" BorderThickness="0" Margin="0,4,0,10" />
 
                             <DockPanel Margin="0,0,0,4">
                                 <TextBlock Text="Meta Description (ιδανικά έως 155 χαρακτήρες):" FontSize="11.5" Foreground="#C6CCD4" />
                                 <TextBlock x:Name="LblSEODescCount" Text="0 / 155 chars" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" HorizontalAlignment="Right" Foreground="#4ADE80" />
                             </DockPanel>
-                            <TextBox x:Name="TxtSEODesc" Height="54" AcceptsReturn="True" TextWrapping="Wrap" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" />
-                            <ProgressBar x:Name="BarSEODesc" Height="4" Minimum="0" Maximum="200" Value="0" Background="#2C2F33" Foreground="#4ADE80" BorderThickness="0" Margin="0,4,0,10" />
+                            <TextBox x:Name="TxtSEODesc" Height="54" AcceptsReturn="True" TextWrapping="Wrap" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" />
+                            <ProgressBar x:Name="BarSEODesc" Height="4" Minimum="0" Maximum="200" Value="0" Background="#343945" Foreground="#4ADE80" BorderThickness="0" Margin="0,4,0,10" />
 
                             <!-- Live Google SERP Preview -->
-                            <Border Background="#181A1B" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="11">
+                            <Border Background="#181A20" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="11">
                                 <StackPanel>
-                                    <TextBlock x:Name="TxtSEOSlugOut" Text="https://nillygraphics.com/" FontSize="11" Foreground="#8B919A" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="TxtSEOSlugOut" Text="https://nillygraphics.com/" FontSize="11" Foreground="#A6B1C4" TextTrimming="CharacterEllipsis" />
                                     <TextBlock x:Name="PrevSEOTitle" Text="Title Preview" FontSize="14.5" FontWeight="SemiBold" Foreground="#60A5FA" Margin="0,2,0,2" TextWrapping="Wrap" />
                                     <TextBlock x:Name="PrevSEODesc" Text="Description Preview" FontSize="11.5" Foreground="#C6CCD4" TextWrapping="Wrap" />
                                 </StackPanel>
@@ -2594,13 +2775,13 @@ if (-not $TestOnly) {
                     </Border>
 
                     <!-- Plain Text Cleaner & Case Converter -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,6">
                                 <TextBlock Text="Καθαρισμός Κειμένου &amp; Μετατροπή Κεφαλαίων / Πεζών:" FontSize="12" FontWeight="SemiBold" Foreground="#C6CCD4" />
-                                <TextBlock x:Name="LblSEOTextStats" Text="0 λέξεις • 0 χαρακτήρες • 0 γραμμές" FontFamily="Consolas" FontSize="11" Foreground="#8B919A" HorizontalAlignment="Right" />
+                                <TextBlock x:Name="LblSEOTextStats" Text="0 λέξεις • 0 χαρακτήρες • 0 γραμμές" FontFamily="Consolas" FontSize="11" Foreground="#A6B1C4" HorizontalAlignment="Right" />
                             </DockPanel>
-                            <TextBox x:Name="TxtSEOCleaner" Height="82" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" Margin="0,0,0,8" />
+                            <TextBox x:Name="TxtSEOCleaner" Height="82" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" FontSize="12" Margin="0,0,0,8" />
                             <WrapPanel>
                                 <Button x:Name="BtnSEOCleanSpaces" Content="Καθαρισμός Κενών" Style="{StaticResource SecondaryButton}" Margin="0,0,8,4" />
                                 <Button x:Name="BtnSEOUpper" Content="ΚΕΦΑΛΑΙΑ" Style="{StaticResource SecondaryButton}" Margin="0,0,8,4" />
@@ -2612,7 +2793,7 @@ if (-not $TestOnly) {
                     </Border>
 
                     <!-- Crypto Password Generator -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,10">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -2623,7 +2804,7 @@ if (-not $TestOnly) {
                                 <ColumnDefinition Width="10" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="TxtSEOPassOut" Grid.Column="0" IsReadOnly="True" FontFamily="Consolas" FontSize="13.5" FontWeight="Bold" Background="#181A1B" Foreground="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="10,7" />
+                            <TextBox x:Name="TxtSEOPassOut" Grid.Column="0" IsReadOnly="True" FontFamily="Consolas" FontSize="13.5" FontWeight="Bold" Background="#181A20" Foreground="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="10,7" />
                             <ComboBox x:Name="CmbSEOPassLen" Grid.Column="2" SelectedIndex="1" FontSize="12" Padding="6,6" VerticalAlignment="Center">
                                 <ComboBoxItem Content="12 chars" Tag="12" />
                                 <ComboBoxItem Content="16 chars" Tag="16" />
@@ -2634,7 +2815,7 @@ if (-not $TestOnly) {
                         </Grid>
                     </Border>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
                         <TextBlock x:Name="TxtSEOStatus" Text="100% offline · Ιδανικό για WordPress, WooCommerce, Elementor, Meta Tags &amp; πελάτες." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
@@ -2646,7 +2827,7 @@ if (-not $TestOnly) {
                     <DockPanel Margin="0,0,0,10">
                         <Button x:Name="BtnB64Browse" Content="Επιλογή Αρχείου" Style="{StaticResource PrimaryButton}" DockPanel.Dock="Right" VerticalAlignment="Center" Padding="15,8" Margin="12,0,0,0" /><StackPanel>
                             <TextBlock Text="SVG / Image → Base64 &amp; File Hash" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
-                            <TextBlock Text="Μετατροπή SVG / PNG / JPG / ICO σε Data URI, HTML &lt;img&gt; &amp; CSS url() + SHA-256 &amp; MD5 έλεγχος αρχείων" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Μετατροπή SVG / PNG / JPG / ICO σε Data URI, HTML &lt;img&gt; &amp; CSS url() + SHA-256 &amp; MD5 έλεγχος αρχείων" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                         
                     </DockPanel>
@@ -2654,12 +2835,12 @@ if (-not $TestOnly) {
                     <Border x:Name="ZoneB64Drop" AllowDrop="True" Background="#24211D" BorderBrush="#FC961F" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,2,0,12">
                         <StackPanel>
                             <TextBlock Text="Ρίξε εδώ SVG, Logo, PNG, WebP, ICO ή οποιοδήποτε αρχείο (Drag &amp; Drop)" FontSize="13.5" FontWeight="SemiBold" Foreground="#FC961F" />
-                            <TextBlock x:Name="TxtB64Info" Text="Κανένα αρχείο επιλεγμένο ακόμα." FontSize="11.5" Foreground="#8B919A" Margin="0,4,0,0" />
+                            <TextBlock x:Name="TxtB64Info" Text="Κανένα αρχείο επιλεγμένο ακόμα." FontSize="11.5" Foreground="#A6B1C4" Margin="0,4,0,0" />
                         </StackPanel>
                     </Border>
 
                     <!-- Hashes Card -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,12">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,8">
                                 <Button x:Name="BtnB64CopySha" Content="Copy SHA-256" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" Padding="11,5" FontSize="11.5" />
@@ -2679,7 +2860,7 @@ if (-not $TestOnly) {
                     </Border>
 
                     <!-- Base64 Output + 1-Click Copy -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,10">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,10">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,8">
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" Margin="12,0,0,0">
@@ -2689,11 +2870,11 @@ if (-not $TestOnly) {
                                 </StackPanel><TextBlock Text="Base64 Data URI Προεπισκόπηση:" FontSize="12" FontWeight="SemiBold" Foreground="#C6CCD4" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 
                             </DockPanel>
-                            <TextBox x:Name="TxtB64Output" Height="115" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11.5" Background="#181A1B" Foreground="#C6CCD4" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" />
+                            <TextBox x:Name="TxtB64Output" Height="115" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11.5" Background="#181A20" Foreground="#C6CCD4" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" />
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
                         <TextBlock x:Name="TxtB64Status" Text="Tip: Ιδανικό για email υπογραφές, inline SVG icons στο CSS/WordPress &amp; έλεγχο ακεραιότητας αρχείων." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
@@ -2706,7 +2887,7 @@ if (-not $TestOnly) {
                         <Button x:Name="BtnCBSaveApply" Content="Αποθήκευση &amp; Εφαρμογή Live" Style="{StaticResource PrimaryButton}" DockPanel.Dock="Right" VerticalAlignment="Center" Padding="14,8" Margin="12,0,0,0" />
                         <StackPanel>
                             <TextBlock Text="Keyboard Chatter Blocker (Ultra-Light)" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                            <TextBlock Text="Καθαρό Win32 Tray Daemon (~33 KB · &lt;2 MB RAM αντί 47 MB) · Αναλυτικά στατιστικά όλων των πλήκτρων &amp; live log" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Καθαρό Win32 Tray Daemon (~33 KB · &lt;2 MB RAM αντί 47 MB) · Αναλυτικά στατιστικά όλων των πλήκτρων &amp; live log" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </DockPanel>
 
@@ -2731,12 +2912,12 @@ if (-not $TestOnly) {
                     </Border>
 
                     <!-- FULL-WIDTH ANALYTICS TABLE (ALL KEYS — FIND BROKEN SWITCHES INSTANTLY!) -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,12">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,8">
                                 <TextBlock Text="Αναλυτικά Στατιστικά Όλων των Πλήκτρων (τα προβληματικά ανεβαίνουν πρώτα — διπλό κλικ για ρύθμιση ορίου):" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
                             </DockPanel>
-                            <ListView x:Name="ListCBStats" Height="195" Background="#181A1B" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="12">
+                            <ListView x:Name="ListCBStats" Height="195" Background="#181A20" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="12">
                                 <ListView.View>
                                     <GridView>
                                         <GridViewColumn Header="Πλήκτρο" Width="88" DisplayMemberBinding="{Binding Key}" />
@@ -2753,7 +2934,7 @@ if (-not $TestOnly) {
                     </Border>
 
                     <!-- Global Settings Card -->
-                    <Border Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="Γενικές Ρυθμίσεις:" FontSize="12.5" FontWeight="SemiBold" Foreground="#C6CCD4" Margin="0,0,0,8" />
                             <Grid Margin="0,0,0,10">
@@ -2767,23 +2948,23 @@ if (-not $TestOnly) {
                                     <ColumnDefinition Width="1.6*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Global Όριο (ms):" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
-                                    <TextBox x:Name="TxtCBGlobalMs" Text="50" FontFamily="Consolas" FontSize="13" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" />
+                                    <TextBlock Text="Global Όριο (ms):" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
+                                    <TextBox x:Name="TxtCBGlobalMs" Text="50" FontFamily="Consolas" FontSize="13" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Ελάχιστο (ms):" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
-                                    <TextBox x:Name="TxtCBMinMs" Text="0" FontFamily="Consolas" FontSize="13" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" />
+                                    <TextBlock Text="Ελάχιστο (ms):" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
+                                    <TextBox x:Name="TxtCBMinMs" Text="0" FontFamily="Consolas" FontSize="13" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="4">
-                                    <TextBlock Text="Μέτρηση από:" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
+                                    <TextBlock Text="Μέτρηση από:" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
                                     <ComboBox x:Name="CmbCBMeasure" SelectedIndex="0" FontSize="12.5" Padding="6,6">
                                         <ComboBoxItem Content="Press (Πάτημα)" />
                                         <ComboBoxItem Content="Release (Άφημα)" />
                                     </ComboBox>
                                 </StackPanel>
                                 <StackPanel Grid.Column="6">
-                                    <TextBlock Text="Εξαίρεση προγραμμάτων (/ ή ,):" FontSize="11" Foreground="#8B919A" Margin="0,0,0,4" />
-                                    <TextBox x:Name="TxtCBAutoProgs" Text="" FontFamily="Consolas" FontSize="12" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" />
+                                    <TextBlock Text="Εξαίρεση προγραμμάτων (/ ή ,):" FontSize="11" Foreground="#A6B1C4" Margin="0,0,0,4" />
+                                    <TextBox x:Name="TxtCBAutoProgs" Text="" FontFamily="Consolas" FontSize="12" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,6" />
                                 </StackPanel>
                             </Grid>
 
@@ -2804,7 +2985,7 @@ if (-not $TestOnly) {
                         </Grid.ColumnDefinitions>
 
                         <!-- Per-Key Overrides -->
-                        <Border Grid.Column="0" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13">
+                        <Border Grid.Column="0" Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13">
                             <StackPanel>
                                 <TextBlock Text="Ειδικά Όρια ανά Πλήκτρο (π.χ. I, E, M, Back, Space):" FontSize="12" FontWeight="SemiBold" Foreground="#C6CCD4" Margin="0,0,0,8" />
                                 <Grid Margin="0,0,0,8">
@@ -2815,12 +2996,12 @@ if (-not $TestOnly) {
                                         <ColumnDefinition Width="8" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="TxtCBNewKey" Grid.Column="0" Text="I" ToolTip="Όνομα πλήκτρου (π.χ. I, E, M, Back, Space, OemPeriod)" FontFamily="Consolas" FontSize="12.5" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" />
-                                    <TextBox x:Name="TxtCBNewKeyMs" Grid.Column="2" Text="125" FontFamily="Consolas" FontSize="12.5" Background="#181A1B" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="7,5" />
+                                    <TextBox x:Name="TxtCBNewKey" Grid.Column="0" Text="I" ToolTip="Όνομα πλήκτρου (π.χ. I, E, M, Back, Space, OemPeriod)" FontFamily="Consolas" FontSize="12.5" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="8,5" />
+                                    <TextBox x:Name="TxtCBNewKeyMs" Grid.Column="2" Text="125" FontFamily="Consolas" FontSize="12.5" Background="#181A20" Foreground="#F2F4F7" CaretBrush="#FC961F" BorderBrush="#36393D" BorderThickness="1" Padding="7,5" />
                                     <Button x:Name="BtnCBAddKey" Grid.Column="4" Content="+ Ορισμός" Style="{StaticResource EmeraldButton}" Padding="11,5" FontSize="12" />
                                 </Grid>
 
-                                <ListView x:Name="ListCBKeys" Height="165" Background="#181A1B" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="12" Margin="0,0,0,8">
+                                <ListView x:Name="ListCBKeys" Height="165" Background="#181A20" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="12" Margin="0,0,0,8">
                                     <ListView.View>
                                         <GridView>
                                             <GridViewColumn Header="Πλήκτρο" Width="115" DisplayMemberBinding="{Binding Key}" />
@@ -2835,10 +3016,10 @@ if (-not $TestOnly) {
                         </Border>
 
                         <!-- Live Blocked Chatter Log -->
-                        <Border Grid.Column="2" Background="#222426" BorderBrush="#323539" BorderThickness="1" CornerRadius="8" Padding="13">
+                        <Border Grid.Column="2" Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="13">
                             <StackPanel>
                                 <TextBlock Text="Live Log Διπλοπατημάτων (Τελευταία 50):" FontSize="12" FontWeight="SemiBold" Foreground="#C6CCD4" Margin="0,0,0,8" />
-                                <ListView x:Name="ListCBLog" Height="234" Background="#181A1B" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="11.5">
+                                <ListView x:Name="ListCBLog" Height="234" Background="#181A20" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="11.5">
                                     <ListView.View>
                                         <GridView>
                                             <GridViewColumn Header="Ώρα" Width="64" DisplayMemberBinding="{Binding Time}" />
@@ -2852,7 +3033,7 @@ if (-not $TestOnly) {
                         </Border>
                     </Grid>
 
-                    <Border Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10">
+                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10">
                         <TextBlock x:Name="TxtCBFooterStatus" Text="Tip: Κάνε διπλό κλικ σε οποιοδήποτε πλήκτρο στον πίνακα στατιστικών για να σου προτείνει αυτόματα το ιδανικό όριο ms!" FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
@@ -2874,11 +3055,11 @@ if (-not $TestOnly) {
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Text="Startup Manager (Εκκίνηση Windows)" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                        <TextBlock Text="1-κλικ Ενεργοποίηση / Απενεργοποίηση προγραμμάτων εκκίνησης (HKCU, HKLM, Startup Folder) · 100% αναστρέψιμο" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="1-κλικ Ενεργοποίηση / Απενεργοποίηση προγραμμάτων εκκίνησης (HKCU, HKLM, Startup Folder) · 100% αναστρέψιμο" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                 </DockPanel>
 
-                <ListView x:Name="ListSMItems" Grid.Row="1" Background="#222426" Foreground="#E5E7EB" BorderBrush="#323539" BorderThickness="1" FontSize="12">
+                <ListView x:Name="ListSMItems" Grid.Row="1" Background="#1E2027" Foreground="#E5E7EB" BorderBrush="#343945" BorderThickness="1" FontSize="12">
                     <ListView.View>
                         <GridView>
                             <GridViewColumn Header="Πρόγραμμα" Width="155" DisplayMemberBinding="{Binding Name}" />
@@ -2890,19 +3071,69 @@ if (-not $TestOnly) {
                     </ListView.View>
                 </ListView>
 
-                <Border Grid.Row="2" Background="#1B1D1F" BorderBrush="#2C2F33" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
+                <Border Grid.Row="2" Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
                     <TextBlock x:Name="TxtSMStatus" Text="Σάρωση προγραμμάτων εκκίνησης..." FontSize="11.5" Foreground="#4ADE80" TextWrapping="Wrap" />
                 </Border>
             </Grid>
 
         </Grid>
     </Grid>
+    </DockPanel>
 </Window>
 "@
-
+if ($script:light) {
+    $xamlText=$xamlText.Replace('Foreground="#FC961F"','Foreground="#A04A00"').Replace('Value="#FC961F" />','Value="#FC961F" />')
+    $tones=@{ 'E5E7EB'='212A37';'36393D'='CED5DE';'24211D'='FFF0DC';'2A2D30'='FFF5E7';'2C251D'='FFF0DC';'3A3022'='FBECD8';'1E2022'='FAFBFD';'FFFFFF'='1A2028';'141519'='F1F4F8';'181A20'='F9FAFC';'1E2027'='FFFFFF';'252831'='F2F4F8';'191B21'='FFFFFF';'17191F'='F8FAFC';'F2F4F7'='141820';'A6B1C4'='48526A';'95A0B4'='545E74';'BCC5D4'='445168';'343945'='D8DFE8';'383E4A'='D8DFE8';'323538'='E4EAF4';'202225'='D9E5FA';'9AA0A8'='465471';'C6CCD4'='253145';'4ADE80'='007F53';'F87171'='BD233D' }
+    $xamlText = [regex]::Replace($xamlText,'#([A-Fa-f0-9]{6})\b',{param($m)
+        $key=$m.Groups[1].Value
+        if($tones.ContainsKey($key)) {return '#'+$tones[$key]}
+        return $m.Value
+    })
+}
+[xml]$xaml=$xamlText
 $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
 $window.Title = $script:WindowTitle
+$accountMenu = $window.FindName('SuitePopup')
+$accountButton = $window.FindName('SuiteAccount')
+$manageAccount = $window.FindName('OpenAccount')
+$window.FindName('SuiteHint').Text = $script:storageLabel
+if ($script:session.Member) {
+    $window.FindName('SuiteStatus').Text = "Συνδεδεμένος"
+    $manageAccount.Content = "Ο λογαριασμός μου"
+}
+if ($script:light) { $window.FindName('ThemeIcon').Text = [char]0xE708 }
+$accountButton.Add_Click({
+    $accountMenu.HorizontalOffset = $accountButton.ActualWidth - 290
+    $accountMenu.IsOpen = $true
+    [void]$manageAccount.Focus()
+})
+$manageAccount.Add_PreviewKeyDown({param($sender,$eventArgs)
+    if($eventArgs.Key -eq "Escape"){$accountMenu.IsOpen = $false;[void]$accountButton.Focus();$eventArgs.Handled=$true}
+})
+function Confirm-ProfileReload {
+    if (!$script:LoadedTools["QuickNotes"] -and !$script:LoadedTools["QrBarcode"]) { return $true }
+    return [Windows.MessageBox]::Show($window,"Η αλλαγή προφίλ ή θέματος ανοίγει ξανά την εφαρμογή. Θα χαθούν οι μη αποθηκευμένες αλλαγές και τα προσωρινά δεδομένα επισκέπτη. Συνέχεια;","Nilly PC Manager","YesNo","Warning","No") -eq 'Yes'
+}
+$manageAccount.Add_Click({
+    $accountMenu.IsOpen=$false
+    if (!(Confirm-ProfileReload)){return}
+    $hwnd=[System.Windows.Interop.WindowInteropHelper]::new($window).Handle
+    $expiry.Stop()
+    try { $script:session.ManageAccount($hwnd) } finally { if ($script:session.Member) { $expiry.Start() } }
+    if ($script:session.ReloadProfile) {$script:relaunch=$true;$script:light=$false;$window.Close()}
+})
+$window.FindName("SwitchTheme").Add_Click({
+    if (!(Confirm-ProfileReload)){return}
+    if ($script:session.Member) { $script:session.ChangeTheme() }
+    $script:light=!$script:light
+    $script:relaunch=$true
+    $window.Close()
+})
+$expiry=[Windows.Threading.DispatcherTimer]::new()
+$expiry.Interval=[TimeSpan]::FromSeconds(5)
+$expiry.Add_Tick({if ($script:session.Expired) {$script:relaunch=$true;$script:light=$false;$window.Close()}})
+if ($script:session.Member) {$expiry.Start()}
 
 # Apply custom icon from RAM (0ms disk lock + crisp Windows 11 Taskbar & Titlebar icon!)
 $icoPath = Join-Path $PSScriptRoot "PCManagerLite.ico"
@@ -2925,7 +3156,7 @@ if (Test-Path $icoPath) {
 # Native Windows 11 Dark Titlebar + Explicit Win32 Taskbar Icon (replaces blue PowerShell taskbar icon!)
 $window.Add_SourceInitialized({
     $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
-    [NillyNative]::EnableDarkTitleBar($hwnd)
+    if(!$script:light){[NillyNative]::EnableDarkTitleBar($hwnd)}
     if ($script:IcoBytes) { [void][NillyNative]::ApplyTaskbarIconFromIcoBytes($hwnd, $script:IcoBytes) }
 })
 
@@ -2941,6 +3172,17 @@ $window.Add_SizeChanged({
 # Guarantee 0 MB footprint after closing
 $window.Add_Closed({
     try { if ($script:SingleInstanceMutex) { $script:SingleInstanceMutex.ReleaseMutex(); $script:SingleInstanceMutex.Dispose() } } catch {}
+    $expiry.Stop()
+    if ($script:LoadedTools["ChatterBlocker"]) {
+        Stop-NillyChatterTimer
+        Stop-ChatterDaemon
+    }
+    $script:session.Dispose()
+    if ($script:relaunch) {
+       $argsPC = '-NoProfile -STA -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"'
+       if ($script:light) { $argsPC += ' -LightGuest' }
+       Start-Process -FilePath "$PSHOME\powershell.exe" -WindowStyle Hidden -ArgumentList $argsPC
+    }
     [Environment]::Exit(0)
 })
 
@@ -2973,12 +3215,15 @@ $ctrlNames = @(
     'LblQRMain','TxtQRMain','RowQRExtra1','LblQRExtra1','TxtQRExtra1','RowQRExtra2','LblQRExtra2','TxtQRExtra2','RowQRExtra3','LblQRExtra3','TxtQRExtra3',
     'TxtQRCaption','TxtQRFg','TxtQRBg','CmbQREcc','ChkQRRounded',
     'ImgQRPreview','TxtQRMeta','BtnQRSaveSvg','BtnQRSavePdf','BtnQRSavePng','BtnQRCopySvg','BtnQRCopyImg',
+
+
+
     'TxtQRClientName','BtnQRSaveClient','ListQRSaved','TxtQRStatus',
     'BtnIRRun','ZoneIRDrop','BtnIRBrowse','BtnIRClear','CmbIRPreset','TxtIRCustomPx','CmbIRFormat','SliderIRQuality','LblIRQuality','ListIRFiles','BtnIROpenOut','TxtIRStatus',
     'BtnBRUndo','BtnBRApply','ZoneBRDrop','BtnBRBrowse','BtnBRClear','TxtBRFind','TxtBRReplace','TxtBRPrefix','TxtBRSuffix','ChkBRSeoSlug','ChkBRNumbering','ListBRPreview','TxtBRStatus',
     'ZoneFLDrop','BtnFLBrowse','BtnFLScan','TxtFLPath','ListFLLocks','BtnFLKill','TxtFLStatus',
     'BtnAOTUnpinAll','BtnAOTRefresh','ListAOTWindows','BtnAOTToggle','TxtAOTStatus',
-    'BtnHubRefresh','BtnHubCleanRam','TxtHubRamInfo','BtnHubCleanFF','TxtHubFFInfo','CardHubBackup','BtnHubRunBackup','TxtHubBackupInfo','CardHubGPhonor','BtnHubToggleGPhonor','TxtHubGPhonorInfo','TxtHubStatus',
+    'BtnHubRefresh','BtnHubCleanRam','TxtHubRamInfo','BtnHubCleanFF','TxtHubFFInfo','TxtHubStatus',
     'BtnHWCopy','BtnHWSendNote','BtnHWRefresh','ListHWSpecs','TxtHWStatus',
     'BtnPdfBuild','ZonePdfDrop','BtnPdfBrowse','BtnPdfClear','CmbPdfPage','CmbPdfQuality','BtnPdfUp','BtnPdfDown','ListPdfFiles','TxtPdfStatus',
     'BtnQNSaveScratch','TxtQNScratch','TxtQNSnipTitle','TxtQNSnipBody','BtnQNAddSnip','ListQNSnippets','BtnQNCopySnip','BtnQNDelSnip','TxtQNStatus',
@@ -3222,7 +3467,7 @@ function Refresh-HomeStats {
         $driveRows += [PSCustomObject]@{
             Label       = "Δίσκος $($drv.Name.TrimEnd('\'))$vol  —  $usedD / $totGB GB ($usedP%)"
             FreeText    = "$freeGB GB ελεύθερα"
-            UsedPct     = $usedP
+            UsedFraction = [double]($usedP/100.0)
             AccentBrush = $brush
             FreeBrush   = $freeBrush
         }
@@ -3349,7 +3594,7 @@ function Open-ColorPickerPage {
         Set-ActivePage 'ColorPicker'
     } catch {
         $errLine = "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] ColorPicker load error: $($_.Exception.Message)"
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value $errLine -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
         $ui.TxtBoostStatus.Text = "Σφάλμα φόρτωσης Color Picker: $($_.Exception.Message)"
     }
 }
@@ -3360,7 +3605,7 @@ function Open-QrBarcodePage {
         Initialize-QrBarcodeTool -MainWindow $window -UiMap $ui -RootDir $PSScriptRoot
         Set-ActivePage 'QrBarcode'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] QrBarcode error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
         $ui.TxtBoostStatus.Text = "Σφάλμα φόρτωσης QR & Barcode: $($_.Exception.Message)"
     }
 }
@@ -3371,7 +3616,7 @@ function Open-ImageResizerPage {
         Initialize-ImageResizerTool -MainWindow $window -UiMap $ui
         Set-ActivePage 'ImageResizer'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] ImageResizer error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3381,7 +3626,7 @@ function Open-BatchRenamerPage {
         Initialize-BatchRenamerTool -MainWindow $window -UiMap $ui
         Set-ActivePage 'BatchRenamer'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] BatchRenamer error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3391,7 +3636,7 @@ function Open-FileLocksmithPage {
         Initialize-FileLocksmithTool -MainWindow $window -UiMap $ui
         Set-ActivePage 'FileLocksmith'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] FileLocksmith error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3401,7 +3646,7 @@ function Open-AlwaysOnTopPage {
         Initialize-AlwaysOnTopTool -MainWindow $window -UiMap $ui
         Set-ActivePage 'AlwaysOnTop'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] AlwaysOnTop error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3411,7 +3656,7 @@ function Open-MyHubPage {
         Initialize-MyHubTool -MainWindow $window -UiMap $ui
         Set-ActivePage 'MyHub'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] MyHub error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3421,7 +3666,7 @@ function Open-HardwarePage {
         Initialize-HardwareSpecsTool -MainWindow $window -UiMap $ui
         Set-ActivePage 'Hardware'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] Hardware error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3431,7 +3676,7 @@ function Open-ImgPdfPage {
         Initialize-ImagesToPdfTool -MainWindow $window -UiMap $ui
         Set-ActivePage 'ImgPdf'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] ImagesToPdf error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3441,7 +3686,7 @@ function Open-NotesPage {
         Initialize-QuickNotesTool -MainWindow $window -UiMap $ui -RootDir $PSScriptRoot
         Set-ActivePage 'Notes'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] QuickNotes error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3451,7 +3696,7 @@ function Open-GamepadPage {
         Initialize-GamepadTesterTool -MainWindow $window -UiMap $ui
         Set-ActivePage 'Gamepad'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] GamepadTester error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3461,7 +3706,7 @@ function Open-PrintDpiPage {
         Initialize-PrintDpiTool -MainWindow $window -UiMap $ui
         Set-ActivePage 'PrintDpi'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] PrintDpi error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3471,7 +3716,7 @@ function Open-PixelRulerPage {
         Initialize-PixelRulerTool -MainWindow $window -UiMap $ui -RootDir $PSScriptRoot
         Set-ActivePage 'PixelRuler'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] PixelRuler error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3481,7 +3726,7 @@ function Open-StartupPage {
         Initialize-StartupManagerTool -MainWindow $window -UiMap $ui
         Set-ActivePage 'Startup'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] StartupManager error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3491,7 +3736,7 @@ function Open-SeoTextPage {
         Initialize-SeoTextTool -MainWindow $window -UiMap $ui
         Set-ActivePage 'SeoText'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] SeoText error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3501,7 +3746,7 @@ function Open-Base64HashPage {
         Initialize-Base64HashTool -MainWindow $window -UiMap $ui
         Set-ActivePage 'Base64Hash'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] Base64Hash error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3511,7 +3756,7 @@ function Open-ChatterPage {
         Initialize-ChatterBlockerTool -MainWindow $window -UiMap $ui -RootDir $PSScriptRoot
         Set-ActivePage 'ChatterBlocker'
     } catch {
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] ChatterBlocker error: $($_.Exception.Message)" -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
     }
 }
 
@@ -3849,7 +4094,7 @@ $ui.BtnRunClean.Add_Click({
     $ui.BtnRunClean.IsEnabled = $true
 })
 $ui.BtnWinUpdateClean.Add_Click({
-    $cmd = 'Write-Host "Nilly PC Manager & Tools v4.0 - created by Nilly graphics (Sotiris Christos) | https://nillygraphics.com/" -ForegroundColor Cyan; DISM.exe /Online /Cleanup-Image /StartComponentCleanup; Stop-Service wuauserv -Force; Remove-Item C:\Windows\SoftwareDistribution\Download\* -Recurse -Force -ErrorAction SilentlyContinue; Start-Service wuauserv; Write-Host "DONE!" -ForegroundColor Green'
+    $cmd = 'Write-Host "Nilly PC Manager & Tools v4.0 - created by Nilly graphics | https://nillygraphics.com/" -ForegroundColor Cyan; DISM.exe /Online /Cleanup-Image /StartComponentCleanup; Stop-Service wuauserv -Force; Remove-Item C:\Windows\SoftwareDistribution\Download\* -Recurse -Force -ErrorAction SilentlyContinue; Start-Service wuauserv; Write-Host "DONE!" -ForegroundColor Green'
     Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoExit','-Command',$cmd
 })
 
@@ -3884,16 +4129,16 @@ $ui.BtnStorageSense.Add_Click({ Start-Process "ms-settings:storagesense" })
 $ui.BtnOpenScripts.Add_Click({ Start-Process "explorer.exe" -ArgumentList "`"$PSScriptRoot`"" })
 $ui.BtnTaskbarRepair2.Add_Click({ Restart-TaskbarExplorer })
 
-# Auto-ensure NillyChatterBlocker (Chatter Blocker + Instant Ctrl+Alt+S QuickSnap) is ALWAYS running!
-if (-not $TestOnly) {
-    $cbExeAuto = Join-Path $PSScriptRoot "NillyChatterBlocker.exe"
-    if ((Test-Path $cbExeAuto) -and -not (Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue)) {
-        try {
-            Start-Process -FilePath $cbExeAuto -WorkingDirectory $PSScriptRoot
-            Start-Sleep -Milliseconds 350
-        } catch {}
-    }
-}
+
+
+
+
+
+
+
+
+
+
 
 # Initial Load (supports direct deep-link e.g. from Nilly Chatter Blocker Tray icon!)
 Refresh-HomeStats
@@ -3917,6 +4162,7 @@ if ($TestOnly) {
     $ui.CmbBCFormat.SelectedIndex = 0 # EAN-13 Packaging + Batch No:
     $ui.CmbBCStyle.SelectedIndex = 0
     $ui.TxtQRMain.Text = "5206000003217"
+
     $ui.BtnQRGenerate.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
     $bcMeta = $ui.TxtQRMeta.Text
     $ui.CmbQRMode.SelectedIndex = 0
@@ -3969,7 +4215,7 @@ $wpfApp.Add_DispatcherUnhandledException({
     param($sender, $e)
     try {
         $errLine = "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] UI Exception: $($e.Exception.Message)"
-        Add-Content -Path (Join-Path $PSScriptRoot "error.log") -Value $errLine -ErrorAction SilentlyContinue
+        Write-Debug "Local tool error"
         if ($ui.TxtCPStatus) { $ui.TxtCPStatus.Text = "Σφάλμα: $($e.Exception.Message)" }
         if ($ui.TxtBoostStatus) { $ui.TxtBoostStatus.Text = "Σφάλμα: $($e.Exception.Message)" }
     } catch {}

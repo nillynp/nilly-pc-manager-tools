@@ -4,7 +4,7 @@
     Embed logos/icons directly into HTML/CSS/Email + verify file integrity (0 MB when unused)
 
 .DESCRIPTION
-    created by Nilly graphics (Sotiris Christos)
+    created by Nilly graphics
     https://nillygraphics.com/
 #>
 

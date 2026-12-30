@@ -1,3 +1,7 @@
+## v4.8.0
+
+Nine barcode styles, refreshed interface, shared optional Nilly Graphics login and separate local notes and saved codes per account. Guest notes and codes last for this session only. Older unscoped data is not automatically imported.
+
 # Nilly PC Manager & Tools v4.3
 
 **Ultra-lightweight (< 540 KB, ~150 KB ZIP), zero-background-RAM Windows 10/11 System Manager, Graphic Design & SEO Suite + Ultra-Light Win32 Keyboard Chatter Blocker + QuickSnap + Native XInput Gamepad Tester + 1-Click NillyDoc Pro & NillyView Pro Launchers.**

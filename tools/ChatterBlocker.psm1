@@ -6,7 +6,7 @@
     live auto-refresh while open, per-key ms overrides, 50-event chatter log & Startup toggle.
 
 .DESCRIPTION
-    created by Nilly graphics (Sotiris Christos)
+    created by Nilly graphics
     https://nillygraphics.com/
 #>
 
@@ -74,7 +74,7 @@ function Ensure-ChatterDaemonCompiled {
     }
     if (-not $needBuild) { return $true }
 
-    $running = @(Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue)
+    $running = @(Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:CBState.ExePath })
     if ($running.Count -gt 0) {
         Stop-ChatterDaemon
         Start-Sleep -Milliseconds 350
@@ -101,6 +101,7 @@ function Ensure-ChatterDaemonCompiled {
 }
 
 function Send-ChatterIpc([uint32]$Msg) {
+    if (!(Get-Process -Name NillyChatterBlocker -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:CBState.ExePath })) {return}
     $hw = [NillyChatterIpc]::FindWindowW("NillyChatterBlocker_MsgWnd", "NillyChatterBlocker")
     if ($hw -ne [IntPtr]::Zero) {
         [void][NillyChatterIpc]::PostMessageW($hw, $Msg, [IntPtr]::Zero, [IntPtr]::Zero)
@@ -115,8 +116,8 @@ function Start-ChatterDaemon {
         return $false
     }
     if (-not (Test-Path $script:CBState.CfgPath)) { Save-ChatterConfigFromUi }
-    if (-not (Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue)) {
-        Start-Process -FilePath $script:CBState.ExePath -WorkingDirectory $script:CBState.RootDir
+    if (-not (Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:CBState.ExePath })) {
+        Start-Process -WindowStyle Hidden -FilePath $script:CBState.ExePath -WorkingDirectory $script:CBState.RootDir
         Start-Sleep -Milliseconds 500
     }
     return $true
@@ -126,7 +127,7 @@ function Stop-ChatterDaemon {
     if (Send-ChatterIpc 0x8004) {
         Start-Sleep -Milliseconds 350
     }
-    Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:CBState.ExePath } | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
 function Set-ChatterStartupShortcut([bool]$Enable) {
@@ -139,7 +140,7 @@ function Set-ChatterStartupShortcut([bool]$Enable) {
         $sc.WorkingDirectory = $script:CBState.RootDir
         $ico = Join-Path $script:CBState.RootDir "PCManagerLite.ico"
         if (Test-Path $ico) { $sc.IconLocation = "$ico,0" }
-        $sc.Description = "Nilly Keyboard Chatter Blocker (Ultra-Light) - created by Nilly graphics (Sotiris Christos) | https://nillygraphics.com/"
+        $sc.Description = "Nilly Keyboard Chatter Blocker (Ultra-Light) - created by Nilly graphics | https://nillygraphics.com/"
         $sc.Save()
     } else {
         if (Test-Path $lnk) { Remove-Item $lnk -Force -ErrorAction SilentlyContinue }
@@ -212,7 +213,7 @@ function Save-ChatterConfigFromUi {
 
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.AppendLine("# Nilly Keyboard Chatter Blocker configuration")
-    [void]$sb.AppendLine("# created by Nilly graphics (Sotiris Christos) — https://nillygraphics.com/")
+    [void]$sb.AppendLine("# created by Nilly graphics — https://nillygraphics.com/")
     [void]$sb.AppendLine("")
     [void]$sb.AppendLine("is_enabled: " + $(if ($script:CBState.IsEnabled) { "true" } else { "false" }))
     [void]$sb.AppendLine("global_chatter: $gMs")
@@ -234,7 +235,7 @@ function Save-ChatterConfigFromUi {
 function Refresh-ChatterLiveStatus {
     param([switch]$NonBlocking)
     $ui = $script:CBState.Ui
-    $proc = Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $proc = Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:CBState.ExePath } | Select-Object -First 1
     $script:CBState.BlockedMap = @{}
     $statRows = [System.Collections.Generic.List[object]]::new()
     $logRows  = [System.Collections.Generic.List[object]]::new()
@@ -413,7 +414,7 @@ function Invoke-ChatterSaveApply {
 }
 
 function Invoke-ChatterToggleRun {
-    $proc = Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue
+    $proc = Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:CBState.ExePath }
     if ($proc) {
         Stop-ChatterDaemon
         $script:CBState.Ui.TxtCBFooterStatus.Text = "Τερματίστηκε το Nilly Chatter Blocker."
@@ -458,11 +459,12 @@ function Initialize-ChatterBlockerTool {
     }
     $script:CBState.Initialized = $true
     $script:CBState.Ui          = $UiMap
-    $script:CBState.RootDir     = $RootDir
-    $script:CBState.ExePath     = Join-Path $RootDir "NillyChatterBlocker.exe"
+    $localDir = [NillyPC.PCProfile]::Current.ToolDirectory
+    $script:CBState.RootDir = $RootDir
+    $script:CBState.ExePath     = Join-Path $localDir "NillyChatterBlocker.exe"
     $script:CBState.SrcPath     = Join-Path (Join-Path $RootDir "tools") "NillyChatterBlocker.cs"
-    $script:CBState.CfgPath     = Join-Path $RootDir "chatter_config.txt"
-    $script:CBState.StatsPath   = Join-Path $RootDir "chatter_stats.txt"
+    $script:CBState.CfgPath     = Join-Path $localDir "chatter_config.txt"
+    $script:CBState.StatsPath   = Join-Path $localDir "chatter_stats.txt"
 
     $UiMap.BtnCBToggleRun.Add_Click({ Invoke-ChatterToggleRun })
     $UiMap.BtnCBPause.Add_Click({ Invoke-ChatterTogglePause })
@@ -472,8 +474,9 @@ function Initialize-ChatterBlockerTool {
     $UiMap.BtnCBAddKey.Add_Click({ Invoke-ChatterAddOrUpdateKey })
     $UiMap.BtnCBDelKey.Add_Click({ Invoke-ChatterDeleteKey })
     $UiMap.ListCBStats.Add_MouseDoubleClick({ Invoke-ChatterPickStatRow })
-    $UiMap.ChkCBStartup.Add_Checked({ Invoke-ChatterStartupChanged })
-    $UiMap.ChkCBStartup.Add_Unchecked({ Invoke-ChatterStartupChanged })
+    $UiMap.ChkCBStartup.IsEnabled = $false
+    $UiMap.ChkCBStartup.ToolTip="Η αυτόματη εκκίνηση είναι απενεργοποιημένη για την απομόνωση των προφίλ."
+
     $UiMap.ChkCBStableCursor.Add_Checked({ Invoke-ChatterStableCursorChanged })
     $UiMap.ChkCBStableCursor.Add_Unchecked({ Invoke-ChatterStableCursorChanged })
 

@@ -1,11 +1,11 @@
 ﻿<#
 .SYNOPSIS
     Nilly QuickTools — Quick Notes & Client Snippets (Lightweight Sticky Notes Replacement!)
-    Local scratchpad + 1-click Copy reusable snippets stored privately in notes.json (gitignored!)
+
     Lazy-loaded PowerShell Module (0 MB when unused)
 
 .DESCRIPTION
-    created by Nilly graphics (Sotiris Christos)
+    created by Nilly graphics
     https://nillygraphics.com/
 #>
 
@@ -22,21 +22,22 @@ $script:QNState = @{
 function Load-QuickNotesData {
     $ui = $script:QNState.Ui
     $script:QNState.Snippets.Clear()
-    if (Test-Path $script:QNState.DbPath) {
+    $ui.TxtQNScratch.Text=""
         try {
-            $data = Get-Content -Path $script:QNState.DbPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $raw = [NillyPC.PCProfile]::Current.Read("notes")
+            $data = if ($raw) {ConvertFrom-Json -InputObject $raw -ErrorAction Stop}
             if ($null -ne $data.Scratchpad) { $ui.TxtQNScratch.Text = [string]$data.Scratchpad }
             foreach ($s in @($data.Snippets)) {
                 if ($s -and $s.Title) { [void]$script:QNState.Snippets.Add($s) }
             }
-        } catch {}
-    } else {
-        # Default helpful Nilly Graphics SEO snippet on first open
-        [void]$script:QNState.Snippets.Add([PSCustomObject]@{
-            Title = "Nilly Graphics Signature"
-            Body  = "created by Nilly graphics (Sotiris Christos) — https://nillygraphics.com/"
-        })
-    }
+        } catch { $ui.TxtQNStatus.Text="Οι σημειώσεις δεν ήταν δυνατό να διαβαστούν." }
+
+
+
+
+
+
+
     $ui.ListQNSnippets.ItemsSource = @($script:QNState.Snippets)
 }
 
@@ -47,7 +48,7 @@ function Save-QuickNotesData {
         Updated    = (Get-Date -Format "yyyy-MM-dd HH:mm")
     }
     $json = ConvertTo-Json -InputObject $payload -Depth 4
-    [System.IO.File]::WriteAllText($script:QNState.DbPath, $json, [System.Text.UTF8Encoding]::new($false))
+    return [NillyPC.PCProfile]::Current.Write("notes",$json)
 }
 
 function Initialize-QuickNotesTool {
@@ -55,11 +56,11 @@ function Initialize-QuickNotesTool {
     if ($script:QNState.Initialized) { return }
     $script:QNState.Initialized = $true
     $script:QNState.Ui          = $UiMap
-    $script:QNState.DbPath      = Join-Path $RootDir "notes.json"
+
 
     $UiMap.BtnQNSaveScratch.Add_Click({
-        Save-QuickNotesData
-        $script:QNState.Ui.TxtQNStatus.Text = "Αποθηκεύτηκαν οι σημειώσεις τοπικά (notes.json — ιδιωτικό, εκτός GitHub)."
+        if (!(Save-QuickNotesData)) {$script:QNState.Ui.TxtQNStatus.Text = "Δεν έγινε αποθήκευση. Έλεγξε το προφίλ σου.";return}
+        $script:QNState.Ui.TxtQNStatus.Text = if([NillyPC.PCProfile]::Current.Member) {"Αποθηκεύτηκε κρυπτογραφημένα στο προφίλ σου."} else {"Προσωρινή αποθήκευση μέχρι να κλείσει η εφαρμογή."}
     })
 
     $UiMap.BtnQNAddSnip.Add_Click({
@@ -73,7 +74,7 @@ function Initialize-QuickNotesTool {
         $script:QNState.Ui.ListQNSnippets.ItemsSource = @($script:QNState.Snippets)
         $script:QNState.Ui.TxtQNSnipTitle.Text = ""
         $script:QNState.Ui.TxtQNSnipBody.Text  = ""
-        Save-QuickNotesData
+        if (!(Save-QuickNotesData)) {$script:QNState.Ui.TxtQNStatus.Text = "Δεν έγινε αποθήκευση. Έλεγξε το προφίλ σου.";return}
         $script:QNState.Ui.TxtQNStatus.Text = "Αποθηκεύτηκε το snippet: $title"
     })
 
@@ -95,7 +96,7 @@ function Initialize-QuickNotesTool {
             $name = $script:QNState.Snippets[$idx].Title
             $script:QNState.Snippets.RemoveAt($idx)
             $script:QNState.Ui.ListQNSnippets.ItemsSource = @($script:QNState.Snippets)
-            Save-QuickNotesData
+        if (!(Save-QuickNotesData)) {$script:QNState.Ui.TxtQNStatus.Text = "Δεν έγινε αποθήκευση. Έλεγξε το προφίλ σου.";return}
             $script:QNState.Ui.TxtQNStatus.Text = "Διαγράφηκε το snippet: $name"
         }
     })

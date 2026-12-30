@@ -4,7 +4,7 @@
     Finds which process is locking any file and safely unlocks it (0 MB when unused)
 
 .DESCRIPTION
-    created by Nilly graphics (Sotiris Christos)
+    created by Nilly graphics
     https://nillygraphics.com/
 #>
 

@@ -5,7 +5,7 @@
     Lazy-loaded PowerShell Module (0 MB when unused)
 
 .DESCRIPTION
-    created by Nilly graphics (Sotiris Christos)
+    created by Nilly graphics
     https://nillygraphics.com/
 #>
 
@@ -110,7 +110,7 @@ public static class NillyPdfWriterEngine {
             WriteAscii(fs, string.Format("2 0 obj\n<< /Type /Pages /Count {0} /Kids [ {1}] >>\nendobj\n", pageCount, kids.ToString()));
 
             offsets.Add(fs.Position);
-            WriteAscii(fs, "3 0 obj\n<< /Producer (Nilly PC Manager & Tools - https://nillygraphics.com/) /Creator (created by Nilly graphics \\(Sotiris Christos\\)) >>\nendobj\n");
+            WriteAscii(fs, "3 0 obj\n<< /Producer (Nilly PC Manager & Tools - https://nillygraphics.com/) /Creator (created by Nilly graphics) >>\nendobj\n");
 
             for (int i = 0; i < pageCount; i++) {
                 var p = pageData[i];

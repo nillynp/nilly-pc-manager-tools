@@ -1,6 +1,6 @@
-// Nilly Keyboard Chatter Blocker — Ultra-Light Pure Win32 Daemon (0 WinForms, 0 WPF, ~0.5 MB WS RAM!)
+﻿// Nilly Keyboard Chatter Blocker — Ultra-Light Pure Win32 Daemon (0 WinForms, 0 WPF, ~0.5 MB WS RAM!)
 // Exact FreneticLLC KeyBlocker + QUNS_RUNNING_D3D_FULL_SCREEN algorithm with zero UI bloat.
-// created by Nilly graphics (Sotiris Christos) — https://nillygraphics.com/
+// created by Nilly graphics — https://nillygraphics.com/
 
 using System;
 using System.Collections.Generic;
@@ -1086,7 +1086,7 @@ namespace NillyChatterBlocker {
                 CloseInstantSnap();
                 if (shiftHeld) {
                     try {
-                        string snapExe = Path.Combine(_baseDir, "NillySnap.exe");
+                        string snapExe = Path.Combine(Environment.CurrentDirectory, "NillySnap.exe");
                         if (File.Exists(snapExe)) Process.Start(snapExe, "-edit");
                     } catch {}
                 }
@@ -1179,7 +1179,7 @@ namespace NillyChatterBlocker {
 
         private static void OpenSettingsUi() {
             try {
-                string vbs = Path.Combine(_baseDir, "Launch_PCManagerLite.vbs");
+                string vbs = Path.Combine(Environment.CurrentDirectory, "Launch_PCManagerLite.vbs");
                 if (File.Exists(vbs)) {
                     Process.Start("wscript.exe", "\"" + vbs + "\" ChatterBlocker");
                 }
@@ -1255,7 +1255,7 @@ namespace NillyChatterBlocker {
                     hInst = GetModuleHandle(curMod.ModuleName);
                 }
 
-                string icoPath = Path.Combine(_baseDir, "PCManagerLite.ico");
+                string icoPath = Path.Combine(Environment.CurrentDirectory, "PCManagerLite.ico");
                 if (File.Exists(icoPath)) {
                     _hIcon = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
                 }

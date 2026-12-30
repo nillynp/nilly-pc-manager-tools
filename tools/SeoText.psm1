@@ -5,7 +5,7 @@
     Lazy-loaded PowerShell Module (0 MB when unused)
 
 .DESCRIPTION
-    created by Nilly graphics (Sotiris Christos)
+    created by Nilly graphics
     https://nillygraphics.com/
 #>
 
@@ -82,7 +82,7 @@ function Update-SeoPreview {
     $ui.TxtSEOSlugOut.Text = if ($slug) { "https://nillygraphics.com/$slug/" } else { "https://nillygraphics.com/" }
 
     $ui.PrevSEOTitle.Text = if ($title) { $title } else { "Nilly Graphics — Σχεδιασμός Λογοτύπου, Συσκευασίας & Web" }
-    $ui.PrevSEODesc.Text  = if ($desc) { $desc } else { "created by Nilly graphics (Sotiris Christos) — https://nillygraphics.com/" }
+    $ui.PrevSEODesc.Text  = if ($desc) { $desc } else { "created by Nilly graphics — https://nillygraphics.com/" }
 }
 
 function Update-TextStats {
@@ -114,7 +114,7 @@ function Initialize-SeoTextTool {
     $UiMap.BtnSEOCopyMeta.Add_Click({
         $t = [System.Security.SecurityElement]::Escape($script:SEOState.Ui.TxtSEOTitle.Text)
         $d = [System.Security.SecurityElement]::Escape($script:SEOState.Ui.TxtSEODesc.Text)
-        $html = "<title>$t</title>`r`n<meta name=`"description`" content=`"$d`">`r`n<meta name=`"author`" content=`"Nilly graphics (Sotiris Christos) - https://nillygraphics.com/`">"
+        $html = "<title>$t</title>`r`n<meta name=`"description`" content=`"$d`">`r`n<meta name=`"author`" content=`"Nilly graphics - https://nillygraphics.com/`">"
         try { [System.Windows.Clipboard]::SetDataObject($html, $true) } catch {}
         $script:SEOState.Ui.TxtSEOStatus.Text = "Αντιγράφηκαν τα έτοιμα HTML SEO Meta Tags!"
     })
@@ -154,7 +154,7 @@ function Initialize-SeoTextTool {
     })
 
     $UiMap.TxtSEOTitle.Text = "Nilly Graphics — Σχεδιασμός Λογοτύπου & Συσκευασίας"
-    $UiMap.TxtSEODesc.Text  = "Επαγγελματική γραφιστική, branding, συσκευασία & ιστοσελίδες από τη Nilly Graphics (Sotiris Christos)."
+    $UiMap.TxtSEODesc.Text  = "Επαγγελματική γραφιστική, branding, συσκευασία & ιστοσελίδες από τη Nilly Graphics."
     $UiMap.TxtSEOPassOut.Text = New-CryptoPassword -Length 16 -IncludeSymbols $true
     Update-SeoPreview
     Update-TextStats

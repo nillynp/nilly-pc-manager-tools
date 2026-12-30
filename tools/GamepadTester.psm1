@@ -1,6 +1,6 @@
 ﻿# ============================================================================
 # Nilly QuickTools — Ultra-Light Native XInput Gamepad / Controller Tester
-# created by Nilly graphics (Sotiris Christos) — https://nillygraphics.com/
+# created by Nilly graphics — https://nillygraphics.com/
 # 100% Pure Native Windows xinput1_4.dll (0 external DLLs, 0% idle CPU)
 # Replaces 8+ MB Store Controller Tester apps with ~11 KB lazy-loaded module!
 # ============================================================================

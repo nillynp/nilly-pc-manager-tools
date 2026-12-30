@@ -7,7 +7,7 @@
     Monitors, SSD Health/SMART & Local IP — 0 MB RAM when unused!
 
 .DESCRIPTION
-    created by Nilly graphics (Sotiris Christos)
+    created by Nilly graphics
     https://nillygraphics.com/
 #>
 
@@ -72,7 +72,7 @@ function Refresh-HardwareSpecs {
     $rows = [System.Collections.Generic.List[object]]::new()
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.AppendLine("=== Nilly PC Manager & Tools — Hardware Report (CPU-Z / GPU-Z) ===")
-    [void]$sb.AppendLine("created by Nilly graphics (Sotiris Christos) | https://nillygraphics.com/")
+    [void]$sb.AppendLine("created by Nilly graphics | https://nillygraphics.com/")
     [void]$sb.AppendLine("")
 
     $addRow = {

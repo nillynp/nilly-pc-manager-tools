@@ -5,7 +5,7 @@
     live RAM usage if running, and safe 1-click Enable / Disable (100% reversible — never deletes apps!).
 
 .DESCRIPTION
-    created by Nilly graphics (Sotiris Christos)
+    created by Nilly graphics
     https://nillygraphics.com/
 #>
 

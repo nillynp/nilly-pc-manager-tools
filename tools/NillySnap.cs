@@ -1,8 +1,8 @@
-// Nilly QuickSnap — Ultra-Fast Screen Capture, Pixel Ruler & Quick Markup (0 MB when closed!)
+﻿// Nilly QuickSnap — Ultra-Fast Screen Capture, Pixel Ruler & Quick Markup (0 MB when closed!)
 // Backup / side-by-side alternative to Windows Snipping Tool (never touches Win+Shift+S!)
 // Features: Drag Region + WxH Pixel Ruler, Fullscreen (F), Arrow (A), Box (R), Pen (P), Highlighter (H),
 //           Blur/Pixelate (B), Undo (Ctrl+Z), Copy PNG (Enter/Ctrl+C), Save PNG (Ctrl+S), Delay (-delay N)
-// created by Nilly graphics (Sotiris Christos) — https://nillygraphics.com/
+// created by Nilly graphics — https://nillygraphics.com/
 
 using System;
 using System.Collections.Generic;

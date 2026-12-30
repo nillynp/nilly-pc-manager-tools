@@ -5,7 +5,7 @@
     Lazy-loaded PowerShell Module (0 MB when unused)
 
 .DESCRIPTION
-    created by Nilly graphics (Sotiris Christos)
+    created by Nilly graphics
     https://nillygraphics.com/
 #>
 

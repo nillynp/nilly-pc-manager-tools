@@ -4,7 +4,7 @@
     Pin any open window above all others with 1 click (0 MB background RAM)
 
 .DESCRIPTION
-    created by Nilly graphics (Sotiris Christos)
+    created by Nilly graphics
     https://nillygraphics.com/
 #>
 
