@@ -1,5 +1,5 @@
-﻿' Nilly PC Manager & Tools v4.1 — Portable Silent Launcher (0 MB background RAM)
-' created by Nilly graphics — https://nillygraphics.com/
+' Nilly PC Manager & Tools v4.8.1 - Portable Silent Launcher (0 MB background RAM)
+' created by Nilly graphics - https://nillygraphics.com/
 Set fso = CreateObject("Scripting.FileSystemObject")
 scriptDir = fso.GetParentFolderName(WScript.ScriptFullName)
 Set WshShell = CreateObject("WScript.Shell")

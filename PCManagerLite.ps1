@@ -23,7 +23,7 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$AppVersion = "4.8.0"
+$AppVersion = "4.8.1"
 $AppAuthor  = "created by Nilly graphics"
 $AppWebsite = "https://nillygraphics.com/"
 $AppRepoApi = "https://api.github.com/repos/nillynp/nilly-pc-manager-tools/releases/latest"
@@ -3952,60 +3952,71 @@ $ui.BtnCheckUpdate.Add_Click({
     }
 })
 
-# Silent 1x/24h shared-cache update check on background thread (0 ms startup impact, even offline!)
+# Silent 1x/24h shared-cache update check on background thread (0 ms startup impact, 0 leaked Runspaces, UI-thread safe!)
 $window.Add_ContentRendered({
     try {
-        $bgVer = $AppVersion
-        $bgDisp = $window.Dispatcher
-        $bgBtn = $ui.BtnCheckUpdate
-        $bgTxt = $ui.TxtUpdateStatus
-        $rs = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()
-        $rs.Open()
-        $ps = [PowerShell]::Create()
-        $ps.Runspace = $rs
-        [void]$ps.AddScript({
-            param($curVerStr, $disp, $btn, $txt)
+        $updState = [hashtable]::Synchronized(@{ Done = $false; Remote = $null; Current = $AppVersion })
+        [System.Threading.ThreadPool]::QueueUserWorkItem([System.Threading.WaitCallback]{
+            param($st)
             try {
-                Start-Sleep -Milliseconds 1800
+                [System.Threading.Thread]::Sleep(1800)
                 $suiteDir = Join-Path $env:LOCALAPPDATA 'NillySuite'
                 $cachePath = Join-Path $suiteDir '.nillyhub_catalog.json'
                 $catText = $null
-                if (Test-Path $cachePath) {
-                    $ageH = ([DateTime]::UtcNow - (Get-Item $cachePath).LastWriteTimeUtc).TotalHours
+                if (Test-Path -LiteralPath $cachePath) {
+                    $ageH = ([DateTime]::UtcNow - (Get-Item -LiteralPath $cachePath).LastWriteTimeUtc).TotalHours
                     if ($ageH -lt 24) {
                         $t = [System.IO.File]::ReadAllText($cachePath, [System.Text.Encoding]::UTF8)
                         if ($t.IndexOf('"latestVersion"') -ge 0) { $catText = $t }
                     }
                 }
                 if (-not $catText) {
-                    [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 -bor 3072
+                    try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 -bor 12288 }
+                    catch { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 }
                     $req = [System.Net.HttpWebRequest]::Create('https://raw.githubusercontent.com/nillynp/nillyhub/main/catalog.json')
-                    $req.UserAgent = "NillyPCManager/$curVerStr"
+                    $req.UserAgent = "NillyPCManager/$($st.Current)"
+                    $req.AllowAutoRedirect = $false
+                    $req.UseDefaultCredentials = $false
                     $req.Timeout = 5000; $req.ReadWriteTimeout = 5000
                     $resp = $req.GetResponse()
-                    $sr = New-Object System.IO.StreamReader($resp.GetResponseStream(), [System.Text.Encoding]::UTF8)
-                    $catText = $sr.ReadToEnd()
-                    $sr.Dispose(); $resp.Dispose()
+                    try {
+                        $sr = New-Object System.IO.StreamReader($resp.GetResponseStream(), [System.Text.Encoding]::UTF8)
+                        try { $catText = $sr.ReadToEnd() } finally { $sr.Dispose() }
+                    } finally { $resp.Dispose() }
                     if ($catText -and $catText.Length -lt 262144) {
-                        New-Item -ItemType Directory -Force -Path $suiteDir | Out-Null
+                        [System.IO.Directory]::CreateDirectory($suiteDir) | Out-Null
                         [System.IO.File]::WriteAllText($cachePath, $catText, (New-Object System.Text.UTF8Encoding($false)))
                     }
                 }
                 if ($catText -and ($catText -match '"repo"\s*:\s*"nilly-pc-manager-tools"[^\}]{0,500}?"latestVersion"\s*:\s*"v([0-9]+\.[0-9]+(?:\.[0-9]+)?)"')) {
                     $remStr = $Matches[1]
                     $cv = $null; $rv = $null
-                    if ([Version]::TryParse($curVerStr, [ref]$cv) -and [Version]::TryParse($remStr, [ref]$rv) -and ($rv -gt $cv)) {
-                        $disp.BeginInvoke([Action]{
-                            $btn.Tag = "v$remStr"
-                            $btn.Content = "↑ Ενημέρωση v$remStr"
-                            $txt.Visibility = 'Visible'
-                            $txt.Text = "Νέα έκδοση v$remStr διαθέσιμη (τρέχεις v$curVerStr) — πάτα «↑ Ενημέρωση v$remStr»."
-                        }) | Out-Null
+                    if ([Version]::TryParse($st.Current, [ref]$cv) -and [Version]::TryParse($remStr, [ref]$rv) -and ($rv -gt $cv)) {
+                        $st.Remote = $remStr
                     }
                 }
             } catch {}
-        }).AddArgument($bgVer).AddArgument($bgDisp).AddArgument($bgBtn).AddArgument($bgTxt)
-        [void]$ps.BeginInvoke()
+            finally { $st.Done = $true }
+        }, $updState) | Out-Null
+
+        $updPoll = New-Object System.Windows.Threading.DispatcherTimer
+        $updPoll.Interval = [TimeSpan]::FromMilliseconds(600)
+        $updPoll.Tag = $updState
+        $updPoll.Add_Tick({
+            param($sender, $e)
+            $st = $sender.Tag
+            if (-not $st -or -not $st.Done) { return }
+            $sender.Stop()
+            if ($st.Remote) {
+                $remStr = $st.Remote
+                $curVerStr = $st.Current
+                $ui.BtnCheckUpdate.Tag = "v$remStr"
+                $ui.BtnCheckUpdate.Content = "↑ Ενημέρωση v$remStr"
+                $ui.TxtUpdateStatus.Visibility = 'Visible'
+                $ui.TxtUpdateStatus.Text = "Νέα έκδοση v$remStr διαθέσιμη (τρέχεις v$curVerStr) — πάτα «↑ Ενημέρωση v$remStr»."
+            }
+        })
+        $updPoll.Start()
     } catch {}
 })
 
@@ -4202,6 +4213,7 @@ if ($TestOnly) {
     $smCount = @($ui.ListSMItems.ItemsSource).Count
     $hwRows = @($ui.ListHWSpecs.ItemsSource).Count
     Write-Output "SELF-TEST PASSED! Version=$AppVersion | Modules=$($script:LoadedTools.Count) | RAM=$($ui.TxtRamPct.Text) | Drives=$($ui.ListDrives.ItemsSource.Count) | ColorPicker=$($ui.ValCPHex.Text)/$($ui.ValCPCmyk.Text) | QR=[$qrMeta] | BC=[$bcMeta] | Slug=[$slugTest] | HWRows=$hwRows | PrintDPI=[$pdPx | $pdBleed] | RulerCtor=$prCtorOk | SeoSlug=[$seoSlug] PwLen=$seoPwLen | B64Hash=$b64Ok | ChatterKeys=$cbKeys | StartupItems=$smCount"
+    try { if ($script:session) { $script:session.Dispose() } } catch {}
     exit 0
 }
 

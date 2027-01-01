@@ -16,6 +16,7 @@ namespace NillyPC
         private readonly System.Collections.Generic.Dictionary<string,string> guest = new System.Collections.Generic.Dictionary<string,string>();
         private readonly System.Collections.Generic.HashSet<string> damaged = new System.Collections.Generic.HashSet<string>();
         private readonly string guestId=Guid.NewGuid().ToString("N");
+        private string guestTempPath;
         public bool ReloadProfile { get; private set; }
 
         public bool Member {
@@ -63,6 +64,7 @@ namespace NillyPC
             get {
                 if(Expired) throw new UnauthorizedAccessException();
                 string path=Member ? Path.Combine(Root,"helper") : Path.Combine(Path.GetTempPath(),"PC-"+guestId);
+                if(!Member) guestTempPath=path;
                 return Directory.CreateDirectory(path).FullName;
             }
         }
@@ -100,7 +102,13 @@ namespace NillyPC
                 if(File.Exists(ThemePath)) Dark=File.ReadAllText(ThemePath).Trim()!="light";
             } catch(IOException){} catch(UnauthorizedAccessException){}
         }
-        public void Dispose(){guest.Clear();if(_lease!=null)_lease.Dispose();}
+        public void Dispose(){
+            guest.Clear();
+            if(_lease!=null)_lease.Dispose();
+            if(!string.IsNullOrEmpty(guestTempPath) && Directory.Exists(guestTempPath)) {
+                try { Directory.Delete(guestTempPath,true); } catch {}
+            }
+        }
         private sealed class WindowOwner:IWin32Window {
             public IntPtr Handle {get;set;}
         }
