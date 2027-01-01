@@ -85,7 +85,7 @@ function Ensure-ChatterDaemonCompiled {
     if (-not (Test-Path $csc)) { return $false }
 
     $ico = Join-Path $script:CBState.RootDir "PCManagerLite.ico"
-    $args = @('/nologo','/target:winexe','/optimize+','/platform:x64')
+    $args = @('/nologo','/noconfig','/target:winexe','/optimize+','/platform:x64','/r:System.dll')
     if (Test-Path $ico) { $args += "/win32icon:`"$ico`"" }
     $args += "/out:`"$exe`""
     $args += "`"$src`""
@@ -116,6 +116,16 @@ function Start-ChatterDaemon {
         return $false
     }
     if (-not (Test-Path $script:CBState.CfgPath)) { Save-ChatterConfigFromUi }
+    $otherProcs = @(Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue | Where-Object { $_.Path -ne $script:CBState.ExePath })
+    if ($otherProcs.Count -gt 0) {
+        $hwOld = [NillyChatterIpc]::FindWindowW("NillyChatterBlocker_MsgWnd", "NillyChatterBlocker")
+        if ($hwOld -ne [IntPtr]::Zero) {
+            [void][NillyChatterIpc]::PostMessageW($hwOld, 0x8004, [IntPtr]::Zero, [IntPtr]::Zero)
+            Start-Sleep -Milliseconds 250
+        }
+        $otherProcs | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 150
+    }
     if (-not (Get-Process -Name 'NillyChatterBlocker' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:CBState.ExePath })) {
         Start-Process -WindowStyle Hidden -FilePath $script:CBState.ExePath -WorkingDirectory $script:CBState.RootDir
         Start-Sleep -Milliseconds 500
@@ -190,7 +200,18 @@ function Load-ChatterConfigToUi {
         }
     }
 
-    $ui.ChkCBStartup.IsChecked = (Test-Path $script:CBState.StartupLnk)
+    $isMember = [NillyPC.PCProfile]::Current.Member
+    $hasStartup = ($isMember -and (Test-Path $script:CBState.StartupLnk))
+    if ($hasStartup) {
+        try {
+            $sh = New-Object -ComObject WScript.Shell
+            $sc = $sh.CreateShortcut($script:CBState.StartupLnk)
+            if ($sc.TargetPath -ne $script:CBState.ExePath -or $sc.WorkingDirectory -ne $script:CBState.RootDir) {
+                Set-ChatterStartupShortcut -Enable $true
+            }
+        } catch {}
+    }
+    $ui.ChkCBStartup.IsChecked = $hasStartup
     $ui.ChkCBStableCursor.IsChecked = (-not [NillyChatterIpc]::GetMouseVanish())
     $script:CBState.UpdatingUi = $false
     Bind-ChatterKeyGrid
@@ -474,8 +495,16 @@ function Initialize-ChatterBlockerTool {
     $UiMap.BtnCBAddKey.Add_Click({ Invoke-ChatterAddOrUpdateKey })
     $UiMap.BtnCBDelKey.Add_Click({ Invoke-ChatterDeleteKey })
     $UiMap.ListCBStats.Add_MouseDoubleClick({ Invoke-ChatterPickStatRow })
-    $UiMap.ChkCBStartup.IsEnabled = $false
-    $UiMap.ChkCBStartup.ToolTip="Η αυτόματη εκκίνηση είναι απενεργοποιημένη για την απομόνωση των προφίλ."
+    $isMember = [NillyPC.PCProfile]::Current.Member
+    if ($isMember) {
+        $UiMap.ChkCBStartup.IsEnabled = $true
+        $UiMap.ChkCBStartup.ToolTip = "Αυτόματη εκκίνηση του Chatter Blocker στο System Tray με κάθε εκκίνηση των Windows."
+        $UiMap.ChkCBStartup.Add_Checked({ Invoke-ChatterStartupChanged })
+        $UiMap.ChkCBStartup.Add_Unchecked({ Invoke-ChatterStartupChanged })
+    } else {
+        $UiMap.ChkCBStartup.IsEnabled = $false
+        $UiMap.ChkCBStartup.ToolTip = "Συνδέσου με λογαριασμό Nilly για να ενεργοποιήσεις την αυτόματη εκκίνηση με τα Windows."
+    }
 
     $UiMap.ChkCBStableCursor.Add_Checked({ Invoke-ChatterStableCursorChanged })
     $UiMap.ChkCBStableCursor.Add_Unchecked({ Invoke-ChatterStableCursorChanged })

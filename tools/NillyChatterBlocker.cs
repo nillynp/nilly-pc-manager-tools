@@ -1177,11 +1177,28 @@ namespace NillyChatterBlocker {
             }
         }
 
+        private static string FindSuiteFile(string fileName) {
+            string p1 = Path.Combine(Environment.CurrentDirectory, fileName);
+            if (File.Exists(p1)) return p1;
+            if (!string.IsNullOrEmpty(_baseDir)) {
+                string p2 = Path.Combine(_baseDir, fileName);
+                if (File.Exists(p2)) return p2;
+            }
+            string p3 = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "NillySuite", "PCManagerLite", fileName);
+            if (File.Exists(p3)) return p3;
+            return p1;
+        }
+
         private static void OpenSettingsUi() {
             try {
-                string vbs = Path.Combine(Environment.CurrentDirectory, "Launch_PCManagerLite.vbs");
+                string vbs = FindSuiteFile("Launch_PCManagerLite.vbs");
                 if (File.Exists(vbs)) {
-                    Process.Start("wscript.exe", "\"" + vbs + "\" ChatterBlocker");
+                    ProcessStartInfo psi = new ProcessStartInfo("wscript.exe", "\"" + vbs + "\" ChatterBlocker");
+                    psi.WorkingDirectory = Path.GetDirectoryName(vbs);
+                    psi.UseShellExecute = false;
+                    Process.Start(psi);
                 }
             } catch {}
         }
@@ -1255,7 +1272,7 @@ namespace NillyChatterBlocker {
                     hInst = GetModuleHandle(curMod.ModuleName);
                 }
 
-                string icoPath = Path.Combine(Environment.CurrentDirectory, "PCManagerLite.ico");
+                string icoPath = FindSuiteFile("PCManagerLite.ico");
                 if (File.Exists(icoPath)) {
                     _hIcon = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
                 }

@@ -23,7 +23,7 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$AppVersion = "4.8.1"
+$AppVersion = "4.8.2"
 $AppAuthor  = "created by Nilly graphics"
 $AppWebsite = "https://nillygraphics.com/"
 $AppRepoApi = "https://api.github.com/repos/nillynp/nilly-pc-manager-tools/releases/latest"
@@ -3175,7 +3175,9 @@ $window.Add_Closed({
     $expiry.Stop()
     if ($script:LoadedTools["ChatterBlocker"]) {
         Stop-NillyChatterTimer
-        Stop-ChatterDaemon
+        if (-not $script:session.Member) {
+            Stop-ChatterDaemon
+        }
     }
     $script:session.Dispose()
     if ($script:relaunch) {
