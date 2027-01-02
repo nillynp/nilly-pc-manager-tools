@@ -23,7 +23,7 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$AppVersion = "4.8.2"
+$AppVersion = "4.8.3"
 $AppAuthor  = "created by Nilly graphics"
 $AppWebsite = "https://nillygraphics.com/"
 $AppRepoApi = "https://api.github.com/repos/nillynp/nilly-pc-manager-tools/releases/latest"
@@ -187,8 +187,13 @@ try { [void][NillyNative]::SetCurrentProcessExplicitAppUserModelID("NillyGraphic
 $script:WindowTitle = "Nilly PC Manager   ·   v$AppVersion"
 $script:SingleInstanceMutex = $null
 if (-not $TestOnly) {
+    $gate = [Threading.Mutex]::new($false,'Local\NillyPCManagerUpdate')
+    try {$entered=$gate.WaitOne(15000)} catch [Threading.AbandonedMutexException] {$entered=$true}
+    if (!$entered) { [Windows.MessageBox]::Show("Η ενημέρωση είναι ακόμη σε εξέλιξη."); exit 1 }
     $createdNew = $false
     $script:SingleInstanceMutex = New-Object System.Threading.Mutex($true, "Local\NillyPCManagerLite_SingleInstance", [ref]$createdNew)
+    $gate.ReleaseMutex()
+    $gate.Dispose()
     if (-not $createdNew) {
         [NillyNative]::FocusExistingWindow($script:WindowTitle)
         exit 0
@@ -781,12 +786,72 @@ $xamlText = @"
               </StackPanel>
             </Button>
           </StackPanel>
-          <Popup x:Name="SuitePopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" VerticalOffset="8" PlacementTarget="{Binding ElementName=SuiteAccount}">
-            <Border Background="#252831" BorderBrush="#4B5567" BorderThickness="1" CornerRadius="14" Padding="16" Width="290" TextElement.FontFamily="Segoe UI">
-              <StackPanel>
-                <TextBlock Text="Nilly Graphics" Foreground="#F2F4F7" FontWeight="SemiBold" FontSize="15"/>
-                <TextBlock TextWrapping="Wrap" x:Name="SuiteHint" Foreground="#BCC5D4" Margin="0,8,0,14" FontSize="13"/>
-                <Button x:Name="OpenAccount" Style="{StaticResource PrimaryButton}" Content="Σύνδεση ή εγγραφή" Height="38"/>
+          <Popup x:Name="SuitePopup" Placement="Bottom" PlacementTarget="{Binding ElementName=SuiteAccount}" StaysOpen="False" AllowsTransparency="True" VerticalOffset="8">
+            <Border Width="280" CornerRadius="18" Padding="9,9,9,13" Background="#252831" BorderBrush="#4B5567" BorderThickness="1">
+              <StackPanel KeyboardNavigation.TabNavigation="Cycle">
+                <StackPanel.Resources>
+                  <Style x:Key="AccountRow" TargetType="Button">
+                    <Setter Property="Height" Value="44"/><Setter Property="Margin" Value="0,2"/><Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="Foreground" Value="#BCC5D4"/><Setter Property="FontSize" Value="15"/>
+                    <Setter Property="Template">
+                      <Setter.Value><ControlTemplate TargetType="Button">
+                        <Border x:Name="BackgroundPanel" CornerRadius="12" Background="Transparent" Padding="14,0">
+                          <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="BackgroundPanel" Property="Background" Value="#323538"/>
+                            <Setter Property="Foreground" Value="#FC961F"/>
+                          </Trigger>
+                          <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="BackgroundPanel" Property="Background" Value="#323538"/>
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate></Setter.Value>
+                    </Setter>
+                  </Style>
+                </StackPanel.Resources>
+                <Grid Margin="12,0" Height="36">
+                  <TextBlock x:Name="AccountHeading" Text="Λογαριασμός" FontSize="16" FontWeight="Bold" Foreground="#F2F4F7" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="AccountState" Text="Επισκέπτης" HorizontalAlignment="Right" FontSize="12" VerticalAlignment="Center" Foreground="#A6B1C4"/>
+                </Grid>
+                <Border Height="1" Background="#383E4A" Margin="8,6,8,4"/>
+                <Button x:Name="AccountGoogle" AutomationProperties.Name="Σύνδεση με Google" Style="{StaticResource AccountRow}" Tag="google">
+                  <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                    <Image x:Name="GoogleMark" Width="20" Height="20"/>
+                    <TextBlock x:Name="AccountGoogleLabel" Foreground="#F2F4F7" Text="Σύνδεση με Google" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                  </StackPanel>
+                </Button>
+                <Button x:Name="AccountEmail" AutomationProperties.Name="Σύνδεση με email" Style="{StaticResource AccountRow}" Tag="email">
+                  <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                     <Path Width="20" Height="20" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6" StrokeLineJoin="Round" Data="M1,4 H19 V17 H1 Z M1,4 L10,11 L19,4"/>
+                    <TextBlock x:Name="AccountEmailLabel" Foreground="#F2F4F7" Text="Σύνδεση με email" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                  </StackPanel>
+                </Button>
+                <Button x:Name="AccountRegister" AutomationProperties.Name="Δημιουργία λογαριασμού" Style="{StaticResource AccountRow}" Tag="register">
+                  <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                     <Path Width="20" Height="20" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6" StrokeLineJoin="Round" Data="M10,5 A3.5,3.5 0 1 1 3,5 A3.5,3.5 0 1 1 10,5 M0,18 C0,11 13,11 13,18 M14,7 H20 M17,4 V10"/>
+                    <TextBlock x:Name="AccountRegisterLabel" Foreground="#F2F4F7" Text="Δημιουργία λογαριασμού" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                  </StackPanel>
+                </Button>
+                <Button x:Name="AccountProfile" AutomationProperties.Name="Ο λογαριασμός μου" Style="{StaticResource AccountRow}" Tag="profile">
+                  <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                     <Path Width="20" Height="20" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6" StrokeLineJoin="Round" Data="M14,6 A4,4 0 1 1 6,6 A4,4 0 1 1 14,6 M2,18 C2,11 18,11 18,18"/>
+                    <TextBlock x:Name="AccountProfileLabel" Foreground="#F2F4F7" Text="Ο λογαριασμός μου" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                  </StackPanel>
+                </Button>
+                <Button x:Name="AccountSettings" AutomationProperties.Name="Ρυθμίσεις" Style="{StaticResource AccountRow}" Tag="settings">
+                  <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                     <Path Width="20" Height="20" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6" StrokeLineJoin="Round" Data="M17,10 A7,7 0 1 1 3,10 A7,7 0 1 1 17,10 M13,10 A3,3 0 1 1 7,10 A3,3 0 1 1 13,10 M10,0 V3 M10,17 V20 M0,10 H3 M17,10 H20 M3,3 L5,5 M15,15 L17,17 M3,17 L5,15 M15,5 L17,3"/>
+                    <TextBlock x:Name="AccountSettingsLabel" Foreground="#F2F4F7" Text="Ρυθμίσεις" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                  </StackPanel>
+                </Button>
+                <Button x:Name="AccountLogout" AutomationProperties.Name="Αποσύνδεση…" Style="{StaticResource AccountRow}" Tag="logout">
+                  <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                     <Path Width="20" Height="20" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6" StrokeLineJoin="Round" Data="M10,2 H2 V18 H10 M8,10 H19 M15,6 L19,10 L15,14"/>
+                    <TextBlock x:Name="AccountLogoutLabel" Foreground="#F2F4F7" Text="Αποσύνδεση…" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                  </StackPanel>
+                </Button>
               </StackPanel>
             </Border>
           </Popup>
@@ -3094,35 +3159,55 @@ if ($script:light) {
 $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
 $window.Title = $script:WindowTitle
-$accountMenu = $window.FindName('SuitePopup')
 $accountButton = $window.FindName('SuiteAccount')
-$manageAccount = $window.FindName('OpenAccount')
-$window.FindName('SuiteHint').Text = $script:storageLabel
-if ($script:session.Member) {
-    $window.FindName('SuiteStatus').Text = "Συνδεδεμένος"
-    $manageAccount.Content = "Ο λογαριασμός μου"
-}
+if ($script:session.Member) {$window.FindName('SuiteStatus').Text = "Συνδεδεμένος"}
 if ($script:light) { $window.FindName('ThemeIcon').Text = [char]0xE708 }
-$accountButton.Add_Click({
-    $accountMenu.HorizontalOffset = $accountButton.ActualWidth - 290
-    $accountMenu.IsOpen = $true
-    [void]$manageAccount.Focus()
-})
-$manageAccount.Add_PreviewKeyDown({param($sender,$eventArgs)
-    if($eventArgs.Key -eq "Escape"){$accountMenu.IsOpen = $false;[void]$accountButton.Focus();$eventArgs.Handled=$true}
-})
 function Confirm-ProfileReload {
     if (!$script:LoadedTools["QuickNotes"] -and !$script:LoadedTools["QrBarcode"]) { return $true }
     return [Windows.MessageBox]::Show($window,"Η αλλαγή προφίλ ή θέματος ανοίγει ξανά την εφαρμογή. Θα χαθούν οι μη αποθηκευμένες αλλαγές και τα προσωρινά δεδομένα επισκέπτη. Συνέχεια;","Nilly PC Manager","YesNo","Warning","No") -eq 'Yes'
 }
-$manageAccount.Add_Click({
+$accountMenu=$window.FindName('SuitePopup')
+$googleImage=[Windows.Media.Imaging.BitmapImage]::new()
+$googleImage.BeginInit()
+$googleImage.CacheOption='OnLoad'
+$googleImage.StreamSource=[IO.MemoryStream]::new([NillyPC.PCProfile]::GoogleImage())
+$googleImage.EndInit()
+$window.FindName("GoogleMark").Source=$googleImage
+$accountButton.Add_Click({
+    if ($accountMenu.IsOpen) {$accountMenu.IsOpen=$false;return}
+    $member=[NillyPC.PCProfile]::SignedIn()
+    foreach ($key in 'Google','Email','Register') {
+        $window.FindName("Account$key").Visibility=if($member){'Collapsed'}else{'Visible'}
+    }
+    foreach ($key in 'Profile','Logout') {
+        $window.FindName("Account$key").Visibility=if($member){'Visible'}else{'Collapsed'}
+    }
+    $window.FindName('AccountHeading').Text=if($member){'Nilly Graphics'}else{'Λογαριασμός'}
+    $window.FindName('AccountState').Text=if($member){'Συνδεδεμένος'}else{'Επισκέπτης'}
+    $window.FindName('AccountSettingsLabel').Text=if($member){'Ρυθμίσεις προφίλ'}else{'Ρυθμίσεις'}
+    $accountMenu.HorizontalOffset=$accountButton.ActualWidth-280
+    $accountMenu.IsOpen=$true
+})
+$window.Add_Deactivated({$accountMenu.IsOpen=$false})
+$window.Add_PreviewKeyDown({param($source,$keyEvent)
+    if($keyEvent.Key -eq 'Escape' -and $accountMenu.IsOpen){$accountMenu.IsOpen=$false;$keyEvent.Handled=$true}
+})
+foreach ($name in 'Google','Email','Register','Profile','Settings','Logout') {
+  $window.FindName("Account$name").Add_Click({
+    param($source,$click)
+    $intent=[string]$source.Tag
     $accountMenu.IsOpen=$false
-    if (!(Confirm-ProfileReload)){return}
     $hwnd=[System.Windows.Interop.WindowInteropHelper]::new($window).Handle
+    if ($intent -eq 'settings') {
+        $window.FindName("SwitchTheme").RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        return
+    }
+    if (!(Confirm-ProfileReload)){return}
     $expiry.Stop()
-    try { $script:session.ManageAccount($hwnd) } finally { if ($script:session.Member) { $expiry.Start() } }
+    try { $script:session.ManageAccount($hwnd,$intent) } finally { $expiry.Start() }
     if ($script:session.ReloadProfile) {$script:relaunch=$true;$script:light=$false;$window.Close()}
 })
+}
 $window.FindName("SwitchTheme").Add_Click({
     if (!(Confirm-ProfileReload)){return}
     if ($script:session.Member) { $script:session.ChangeTheme() }
@@ -3132,8 +3217,15 @@ $window.FindName("SwitchTheme").Add_Click({
 })
 $expiry=[Windows.Threading.DispatcherTimer]::new()
 $expiry.Interval=[TimeSpan]::FromSeconds(5)
-$expiry.Add_Tick({if ($script:session.Expired) {$script:relaunch=$true;$script:light=$false;$window.Close()}})
-if ($script:session.Member) {$expiry.Start()}
+$expiry.Add_Tick({
+    if ($script:session.Expired -or ($script:session.SignedInElsewhere -and !$script:LoadedTools["QuickNotes"] -and !$script:LoadedTools["QrBarcode"])) {
+        $expiry.Stop()
+        $script:relaunch=$true
+        $script:light=$false
+        $window.Close()
+    }
+})
+$expiry.Start()
 
 # Apply custom icon from RAM (0ms disk lock + crisp Windows 11 Taskbar & Titlebar icon!)
 $icoPath = Join-Path $PSScriptRoot "PCManagerLite.ico"
@@ -3171,6 +3263,11 @@ $window.Add_SizeChanged({
 
 # Guarantee 0 MB footprint after closing
 $window.Add_Closed({
+    $script:updatePoll.Stop()
+    if ($script:updateCache -and !$script:relaunch) {
+        $apply = '-NoProfile -ExecutionPolicy Bypass -File "' + $script:updateFile + '" -Mode Apply -Target "' + $PSScriptRoot + '" -Cache "' + $script:updateCache + '" -WaitFor ' + $PID
+        Start-Process -FilePath "$PSHOME\powershell.exe" -WindowStyle Hidden -WorkingDirectory $env:TEMP -ArgumentList $apply
+    }
     try { if ($script:SingleInstanceMutex) { $script:SingleInstanceMutex.ReleaseMutex(); $script:SingleInstanceMutex.Dispose() } } catch {}
     $expiry.Stop()
     if ($script:LoadedTools["ChatterBlocker"]) {
@@ -3858,168 +3955,53 @@ $ui.BtnLaunchNillyDoc.Add_Click({
 
 $ui.BtnSidebarSite.Add_Click({ Start-Process $AppWebsite })
 $ui.BtnAboutSite.Add_Click({ Start-Process $AppWebsite })
-function Invoke-PCManagerSelfUpdate {
-    param([string]$TargetTag)
-    if (Test-Path (Join-Path $PSScriptRoot '.git')) {
-        $ui.TxtUpdateStatus.Text = "Νέα έκδοση $TargetTag διαθέσιμη — άνοιγμα GitHub (φάκελος Git)."
-        Start-Process $AppRelUrl
-        return
-    }
+# A PowerShell script block must run in a runspace. Poll only from the WPF dispatcher.
+$script:updateFile = Join-Path $PSScriptRoot 'tools\PCUpdate.ps1'
+$script:updatePoll = [Windows.Threading.DispatcherTimer]::new()
+$script:updatePoll.Interval = [TimeSpan]::FromMilliseconds(500)
+$script:updatePoll.Add_Tick({
+    if (!$script:updateTask.IsCompleted) {return}
+    $script:updatePoll.Stop()
     try {
-        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 -bor 3072
-        $ui.TxtUpdateStatus.Text = "Έλεγχος SHA-256 & λήψη $TargetTag..."
-        $window.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Render)
-        $rel = Invoke-RestMethod -Uri $AppRepoApi -Headers @{ 'User-Agent' = "NillyPCManager/$AppVersion" } -TimeoutSec 12 -ErrorAction Stop
-        if ($rel.draft -or $rel.prerelease) { throw "Μη σταθερή έκδοση." }
-        $tag = "$($rel.tag_name)"
-        if ($tag -notmatch '^v[0-9]+(\.[0-9]+){1,2}$') { throw "Μη έγκυρο tag." }
-        $zipName = "Nilly-PC-Manager-Tools-$tag-Portable.zip"
-        $expectedUrl = "https://github.com/nillynp/nilly-pc-manager-tools/releases/download/$tag/$zipName"
-        $asset = $rel.assets | Where-Object { $_.name -eq $zipName -and $_.state -eq 'uploaded' -and $_.browser_download_url -eq $expectedUrl } | Select-Object -First 1
-        if (-not $asset -or "$($asset.digest)" -notmatch '^sha256:([0-9a-f]{64})$') { throw "Απουσιάζει επαληθεύσιμο SHA-256." }
-        $expectedSha = $Matches[1]
-
-        $tmpDir = Join-Path $env:TEMP ("NillyPCUpd-" + [Guid]::NewGuid().ToString("N"))
-        New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
-        $zipFile = Join-Path $tmpDir 'pkg.zip'
-        Invoke-WebRequest -Uri $expectedUrl -OutFile $zipFile -Headers @{ 'User-Agent' = "NillyPCManager/$AppVersion" } -UseBasicParsing -TimeoutSec 25
-        $actualSha = (Get-FileHash -Path $zipFile -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($actualSha -ne $expectedSha) { Remove-Item -Recurse -Force $tmpDir -ErrorAction SilentlyContinue; throw "Αποτυχία ελέγχου SHA-256." }
-
-        $applyPs1 = Join-Path $tmpDir 'apply.ps1'
-        $swapCode = @'
-param($myPid,$zip,$appDir,$tag)
-for($i=0;$i -lt 60;$i++){ if(-not (Get-Process -Id $myPid -ErrorAction SilentlyContinue)){break}; Start-Sleep -Milliseconds 150 }
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$za = [System.IO.Compression.ZipFile]::OpenRead($zip)
-try {
-  $pref = $null; $shared = $true
-  foreach($e in $za.Entries){ $fn=$e.FullName -replace '\\','/'; $sl=$fn.IndexOf('/'); if($sl -le 0){$shared=$false;break}; $p=$fn.Substring(0,$sl+1); if(-not $pref){$pref=$p}elseif(-not $pref.Equals($p,[StringComparison]::OrdinalIgnoreCase)){$shared=$false;break} }
-  $rootFull = [System.IO.Path]::GetFullPath($appDir).TrimEnd('\') + '\'
-  foreach($e in $za.Entries){
-    $rel = $e.FullName -replace '\\','/'
-    if($shared -and $pref -and $rel.StartsWith($pref,[StringComparison]::OrdinalIgnoreCase)){ $rel=$rel.Substring($pref.Length) }
-    if([string]::IsNullOrEmpty($rel) -or $rel.EndsWith('/') -or $rel.Contains(':')){ continue }
-    $dst = [System.IO.Path]::GetFullPath((Join-Path $appDir ($rel -replace '/','\')))
-    if(-not $dst.StartsWith($rootFull,[StringComparison]::OrdinalIgnoreCase)){ continue }
-    $par = Split-Path -Parent $dst; if($par){ New-Item -ItemType Directory -Force -Path $par | Out-Null }
-    for($k=0;$k -lt 5;$k++){ try { [System.IO.Compression.ZipFileExtensions]::ExtractToFile($e,$dst,$true); break } catch { Start-Sleep -Milliseconds 250 } }
-  }
-} finally { $za.Dispose() }
-if($tag){ Set-Content -LiteralPath (Join-Path $appDir '.nilly_version') -Value $tag -Encoding UTF8 -ErrorAction SilentlyContinue }
-$vbs = Join-Path $appDir 'Launch_PCManagerLite.vbs'
-if(Test-Path $vbs){ Start-Process -FilePath 'wscript.exe' -ArgumentList "`"$vbs`"" -WorkingDirectory $appDir }
-Start-Sleep -Milliseconds 400
-Remove-Item -LiteralPath (Split-Path $zip) -Recurse -Force -ErrorAction SilentlyContinue
-'@
-        [System.IO.File]::WriteAllText($applyPs1, $swapCode, (New-Object System.Text.UTF8Encoding($false)))
-        Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$applyPs1`" $PID `"$zipFile`" `"$PSScriptRoot`" `"$tag`""
-        $window.Close()
-    } catch {
-        $ui.TxtUpdateStatus.Text = "Σφάλμα ενημέρωσης: $($_.Exception.Message)"
-    }
-}
-
-$script:PendingUpdateTag = $null
-$ui.BtnCheckUpdate.Add_Click({
-    $ui.TxtUpdateStatus.Visibility = 'Visible'
-    $pending = if ($ui.BtnCheckUpdate.Tag) { "$($ui.BtnCheckUpdate.Tag)" } else { $script:PendingUpdateTag }
-    if ($pending) {
-        Invoke-PCManagerSelfUpdate -TargetTag $pending
-        return
-    }
-    $ui.TxtUpdateStatus.Text = "Έλεγχος ενημερώσεων στο GitHub..."
-    $window.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Render)
-    try {
-        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 -bor 3072
-        $rel = Invoke-RestMethod -Uri $AppRepoApi -Headers @{ 'User-Agent' = "NillyPCManager/$AppVersion" } -TimeoutSec 6 -ErrorAction Stop
-        $latestTag = "$($rel.tag_name)".TrimStart('v','V')
-        $curVer = $null; $latVer = $null
-        $hasNew = $false
-        if ([Version]::TryParse($AppVersion, [ref]$curVer) -and [Version]::TryParse($latestTag, [ref]$latVer)) {
-            $hasNew = ($latVer -gt $curVer)
-        } elseif ($latestTag -and ($latestTag -ne $AppVersion)) {
-            $hasNew = $true
-        }
-        if ($hasNew) {
-            $script:PendingUpdateTag = "v$latestTag"
-            $ui.BtnCheckUpdate.Content = "↑ Ενημέρωση v$latestTag"
-            $ui.TxtUpdateStatus.Text = "Νέα έκδοση διαθέσιμη: v$latestTag (τρέχεις v$AppVersion). Γίνεται SHA-256 ενημέρωση..."
-            Invoke-PCManagerSelfUpdate -TargetTag "v$latestTag"
+        $result = @($script:updateWorker.EndInvoke($script:updateTask))
+        if ($script:updateWorker.HadErrors -or $result.Count -ne 1) {throw 'Update check failed'}
+        if ($result[0] -eq 'current') {
+            $ui.TxtUpdateStatus.Text = "Έχεις την τελευταία έκδοση (v$AppVersion)."
         } else {
-            $ui.TxtUpdateStatus.Text = "Είσαι ενημερωμένος! Έχεις την πιο πρόσφατη έκδοση (v$AppVersion)."
+            $script:updateCache = [string]$result[0]
+            $ui.TxtUpdateStatus.Visibility = 'Visible'
+            $ui.TxtUpdateStatus.Text = 'Η ενημέρωση είναι έτοιμη και θα εγκατασταθεί αυτόματα όταν κλείσεις το PC Manager.'
         }
     } catch {
-        $ui.TxtUpdateStatus.Text = "Δεν βρέθηκε δημοσιευμένη ενημέρωση ή δεν υπάρχει σύνδεση (τρέχεις v$AppVersion)."
+        $ui.TxtUpdateStatus.Text = 'Ο έλεγχος δεν ολοκληρώθηκε. Θα γίνει νέα προσπάθεια στην επόμενη εκκίνηση.'
+    } finally {
+        $script:updateWorker.Dispose()
+        $script:updateWorker = $null
+        $ui.BtnCheckUpdate.IsEnabled = !$script:updateCache
     }
 })
-
-# Silent 1x/24h shared-cache update check on background thread (0 ms startup impact, 0 leaked Runspaces, UI-thread safe!)
-$window.Add_ContentRendered({
+function Start-PCUpdateCheck {
+    if ($script:updateWorker -or $script:updateCache) {return}
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.git')) {
+        $ui.TxtUpdateStatus.Text='Οι ενημερώσεις απενεργοποιούνται στον φάκελο του πηγαίου κώδικα.'
+        return
+    }
     try {
-        $updState = [hashtable]::Synchronized(@{ Done = $false; Remote = $null; Current = $AppVersion })
-        [System.Threading.ThreadPool]::QueueUserWorkItem([System.Threading.WaitCallback]{
-            param($st)
-            try {
-                [System.Threading.Thread]::Sleep(1800)
-                $suiteDir = Join-Path $env:LOCALAPPDATA 'NillySuite'
-                $cachePath = Join-Path $suiteDir '.nillyhub_catalog.json'
-                $catText = $null
-                if (Test-Path -LiteralPath $cachePath) {
-                    $ageH = ([DateTime]::UtcNow - (Get-Item -LiteralPath $cachePath).LastWriteTimeUtc).TotalHours
-                    if ($ageH -lt 24) {
-                        $t = [System.IO.File]::ReadAllText($cachePath, [System.Text.Encoding]::UTF8)
-                        if ($t.IndexOf('"latestVersion"') -ge 0) { $catText = $t }
-                    }
-                }
-                if (-not $catText) {
-                    try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 -bor 12288 }
-                    catch { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 }
-                    $req = [System.Net.HttpWebRequest]::Create('https://raw.githubusercontent.com/nillynp/nillyhub/main/catalog.json')
-                    $req.UserAgent = "NillyPCManager/$($st.Current)"
-                    $req.AllowAutoRedirect = $false
-                    $req.UseDefaultCredentials = $false
-                    $req.Timeout = 5000; $req.ReadWriteTimeout = 5000
-                    $resp = $req.GetResponse()
-                    try {
-                        $sr = New-Object System.IO.StreamReader($resp.GetResponseStream(), [System.Text.Encoding]::UTF8)
-                        try { $catText = $sr.ReadToEnd() } finally { $sr.Dispose() }
-                    } finally { $resp.Dispose() }
-                    if ($catText -and $catText.Length -lt 262144) {
-                        [System.IO.Directory]::CreateDirectory($suiteDir) | Out-Null
-                        [System.IO.File]::WriteAllText($cachePath, $catText, (New-Object System.Text.UTF8Encoding($false)))
-                    }
-                }
-                if ($catText -and ($catText -match '"repo"\s*:\s*"nilly-pc-manager-tools"[^\}]{0,500}?"latestVersion"\s*:\s*"v([0-9]+\.[0-9]+(?:\.[0-9]+)?)"')) {
-                    $remStr = $Matches[1]
-                    $cv = $null; $rv = $null
-                    if ([Version]::TryParse($st.Current, [ref]$cv) -and [Version]::TryParse($remStr, [ref]$rv) -and ($rv -gt $cv)) {
-                        $st.Remote = $remStr
-                    }
-                }
-            } catch {}
-            finally { $st.Done = $true }
-        }, $updState) | Out-Null
-
-        $updPoll = New-Object System.Windows.Threading.DispatcherTimer
-        $updPoll.Interval = [TimeSpan]::FromMilliseconds(600)
-        $updPoll.Tag = $updState
-        $updPoll.Add_Tick({
-            param($sender, $e)
-            $st = $sender.Tag
-            if (-not $st -or -not $st.Done) { return }
-            $sender.Stop()
-            if ($st.Remote) {
-                $remStr = $st.Remote
-                $curVerStr = $st.Current
-                $ui.BtnCheckUpdate.Tag = "v$remStr"
-                $ui.BtnCheckUpdate.Content = "↑ Ενημέρωση v$remStr"
-                $ui.TxtUpdateStatus.Visibility = 'Visible'
-                $ui.TxtUpdateStatus.Text = "Νέα έκδοση v$remStr διαθέσιμη (τρέχεις v$curVerStr) — πάτα «↑ Ενημέρωση v$remStr»."
-            }
-        })
-        $updPoll.Start()
-    } catch {}
+        $ui.BtnCheckUpdate.IsEnabled = $false
+        $ui.TxtUpdateStatus.Text = 'Έλεγχος ενημερώσεων…'
+        $script:updateWorker = [PowerShell]::Create()
+        [void]$script:updateWorker.AddCommand($script:updateFile).AddParameter('Mode','Check').AddParameter('Current',$AppVersion)
+        $script:updateTask = $script:updateWorker.BeginInvoke()
+        $script:updatePoll.Start()
+    } catch {
+        if ($script:updateWorker) {$script:updateWorker.Dispose();$script:updateWorker=$null}
+        $ui.BtnCheckUpdate.IsEnabled=$true
+        $ui.TxtUpdateStatus.Text='Ο έλεγχος δεν ήταν διαθέσιμος.'
+    }
+}
+$ui.BtnCheckUpdate.Add_Click({$ui.TxtUpdateStatus.Visibility='Visible'; Start-PCUpdateCheck})
+$window.Add_ContentRendered({
+    if (!$script:updateChecked) {$script:updateChecked=$true;Start-PCUpdateCheck}
 })
 
 $ui.BtnRefreshHome.Add_Click({ Refresh-HomeStats })

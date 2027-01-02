@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Security.Cryptography;
@@ -59,6 +59,7 @@ namespace NillyPC
             return ProtectedData.Unprotect(File.ReadAllBytes(path),Entropy(path),DataProtectionScope.CurrentUser);
         }
         public bool Dark {get;private set;}
+        public bool SignedInElsewhere {get{return _lease!=null && _owner=="" && HubIdentity.Load()!="";}}
         public bool Expired {get{return _owner!="" && !Member;}}
         public string ToolDirectory {
             get {
@@ -112,7 +113,17 @@ namespace NillyPC
         private sealed class WindowOwner:IWin32Window {
             public IntPtr Handle {get;set;}
         }
-        public void ManageAccount(IntPtr hwnd) {
+        public static bool SignedIn(){return HubIdentity.Load()!="";}
+        public static byte[] GoogleImage(){
+            using(var ms=new MemoryStream()){
+                AkButton.googleMark.Value.Save(ms,System.Drawing.Imaging.ImageFormat.Png);
+                return ms.ToArray();
+            }
+        }
+        public void ManageAccount(IntPtr hwnd,string intent) {
+            SuiteMenu.Dispatch(intent,delegate{ManageAccount(hwnd);},null);
+        }
+        private void ManageAccount(IntPtr hwnd) {
             var owner=new WindowOwner{Handle=hwnd};
             if(_lease==null) {
                 MessageBox.Show(owner,"Ο λογαριασμός δεν είναι διαθέσιμος. Άνοιξε ξανά την εφαρμογή αφού κλείσεις το παράθυρο σύνδεσης της σουίτας.","Nilly PC Manager");
@@ -137,7 +148,7 @@ namespace NillyPC
                 return;
             }
             
-            if(!available) MessageBox.Show(owner,"Κλείσε τις άλλες εφαρμογές της σουίτας που χρησιμοποιούν τον λογαριασμό και δοκίμασε ξανά.","Nilly PC Manager");
+            if(!available) MessageBox.Show(owner,"Δεν άνοιξε ο λογαριασμός. Έλεγξε αν υπάρχει ήδη ανοιχτό παράθυρο σύνδεσης.","Nilly PC Manager");
         }
     }
 }
