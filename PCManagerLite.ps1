@@ -23,7 +23,7 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$AppVersion = "4.8.4"
+$AppVersion = "4.8.5"
 $AppAuthor  = "created by Nilly graphics"
 $AppWebsite = "https://nillygraphics.com/"
 $AppRepoApi = "https://api.github.com/repos/nillynp/nilly-pc-manager-tools/releases/latest"
@@ -944,7 +944,7 @@ $xamlText = @"
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="22" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" FontFamily="Segoe MDL2 Assets" Text="" FontSize="13.5" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="Καθαρισμός" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="Καθαρισμός δίσκου" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </Grid>
                         </Button>
                         <Button x:Name="BtnNavProcs" Style="{StaticResource NavButton}">
@@ -1121,7 +1121,7 @@ $xamlText = @"
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="PC Boost" FontSize="16" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                    <TextBlock Text="Απελευθέρωση μνήμης και καθαρισμός προσωρινών αρχείων" FontSize="12.5" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="Απελευθέρωση μνήμης RAM" FontSize="12.5" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <Border Grid.Column="2" Background="#181A20" BorderBrush="#343945" BorderThickness="1" CornerRadius="5" Padding="8,3" VerticalAlignment="Top">
                                     <TextBlock x:Name="TxtUptime" Text="Uptime: --" FontSize="12" FontFamily="Consolas" Foreground="#9AA0A8" />
@@ -1229,8 +1229,8 @@ $xamlText = @"
                                     <Path Data="M 2 3.5 L 12 3.5 M 5 3.5 L 5 2 L 9 2 L 9 3.5 M 3.5 3.5 L 4.2 12 L 9.8 12 L 10.5 3.5" Stroke="#FC961F" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                    <TextBlock Text="Βαθύς καθαρισμός" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                    <TextBlock Text="Browser caches, Chrome AI, Spotify, npm, Temp" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="Καθαρισμός δίσκου" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                    <TextBlock Text="Έλεγχος χώρου και επιλογή αρχείων" FontSize="12" Foreground="#A6B1C4" Margin="0,2,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
                         </Button>
@@ -1349,39 +1349,60 @@ $xamlText = @"
             <ScrollViewer x:Name="PageClean" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel MaxWidth="1040">
                     <DockPanel Margin="0,0,0,10">
-                        <Button x:Name="BtnScanClean" Content="Σάρωση" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" Padding="14,6" FontSize="12" Margin="12,0,0,0" /><TextBlock Text="Βαθύς Ασφαλής Καθαρισμός" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
+                        <Button x:Name="BtnScanClean" Content="Σάρωση" Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" Padding="14,6" FontSize="12" Margin="12,0,0,0" /><TextBlock Text="Καθαρισμός δίσκου" FontSize="19" FontWeight="SemiBold" Foreground="#F2F4F7" TextWrapping="Wrap" />
                         
                     </DockPanel>
 
-                    <TextBlock Text="Επίλεξε τι θέλεις να καθαριστεί. Δεν διαγράφονται ποτέ cookies, κωδικοί, Docker, Documents ή προσωπικά αρχεία." FontSize="12" Foreground="#A6B1C4" Margin="0,0,0,14" TextWrapping="Wrap" />
-
-                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,14">
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,12">
+                      <StackPanel>
+                        <TextBlock x:Name="UsageLabel" Foreground="#F2F4F7" FontWeight="SemiBold" FontSize="14"/>
+                        <ProgressBar x:Name="DiskUsageBar" Height="7" Margin="0,10,0,10" Maximum="100" Background="#343945" Foreground="#FC961F"/>
+                        <TextBlock x:Name="TxtCleanLog" Foreground="#C6CCD4" TextWrapping="Wrap" FontSize="12"/>
+                        <ProgressBar x:Name="ScanProgress" IsIndeterminate="True" Height="3" Margin="0,8,0,0" Visibility="Collapsed"/>
+                      </StackPanel>
+                    </Border>
+                    <Border Background="#1E2027" BorderBrush="#343945" BorderThickness="1" CornerRadius="10" Padding="16,8" Margin="0,0,0,12">
                         <StackPanel>
-                            <DockPanel>
-                                <CheckBox x:Name="ChkTemp" Content="User Temp (Προσωρινά αρχεία Windows)" IsChecked="True" />
-                                <TextBlock x:Name="LblTemp" Text="..." Foreground="#FC961F" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" />
-                            </DockPanel>
-                            <DockPanel>
-                                <CheckBox x:Name="ChkBrowsers" Content="Browser Caches (Firefox / Brave / Chrome / Edge — μόνο Cache)" IsChecked="True" />
-                                <TextBlock x:Name="LblBrowsers" Text="..." Foreground="#FC961F" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" />
-                            </DockPanel>
-                            <DockPanel>
-                                <CheckBox x:Name="ChkChromeAI" Content="Chrome On-Device AI Model Cache (OptGuideOnDeviceModel)" IsChecked="True" />
-                                <TextBlock x:Name="LblChromeAI" Text="..." Foreground="#FC961F" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" />
-                            </DockPanel>
-                            <DockPanel>
-                                <CheckBox x:Name="ChkDev" Content="Dev &amp; Updater Caches (npm-cache, pip, CrashDumps, updaters)" IsChecked="True" />
-                                <TextBlock x:Name="LblDev" Text="..." Foreground="#FC961F" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" />
-                            </DockPanel>
-                            <DockPanel>
-                                <CheckBox x:Name="ChkSpotify" Content="Spotify Cache (Browser &amp; Default Cache — κρατάει login/playlists)" IsChecked="False" />
-                                <TextBlock x:Name="LblSpotify" Text="..." Foreground="#60A5FA" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" />
-                            </DockPanel>
-                            <DockPanel>
-                                <CheckBox x:Name="ChkRecycle" Content="Κάδος Ανακύκλωσης (Recycle Bin)" IsChecked="False" />
-                                <TextBlock x:Name="LblRecycle" Text="..." Foreground="#60A5FA" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" />
-                            </DockPanel>
-
+                            <Grid Margin="0,6">
+                              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                              <StackPanel>
+                                <CheckBox x:Name="ChkTemp" Content="Προσωρινά αρχεία Windows" IsChecked="True" />
+                                <TextBlock Text="Αρχεία .tmp, .temp, .log και .dmp παλαιότερα από 7 ημέρες" TextWrapping="Wrap" FontSize="11.5" Foreground="#A6B1C4" Margin="25,2,8,2"/>
+                              </StackPanel>
+                              <TextBlock x:Name="LblTemp" Grid.Column="1" Foreground="#FC961F" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </Grid>
+                            <Grid Margin="0,6">
+                              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                              <StackPanel>
+                                <CheckBox x:Name="ChkBrowsers" Content="Προσωρινή μνήμη περιήγησης" IsChecked="False" />
+                                <TextBlock Text="Chrome, Edge, Firefox και Brave. Διατηρούνται οι κωδικοί και τα cookies." TextWrapping="Wrap" FontSize="11.5" Foreground="#A6B1C4" Margin="25,2,8,2"/>
+                              </StackPanel>
+                              <TextBlock x:Name="LblBrowsers" Grid.Column="1" Foreground="#FC961F" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </Grid>
+                            <Grid Margin="0,6">
+                              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                              <StackPanel>
+                                <CheckBox x:Name="ChkChromeAI" Content="Τοπικό μοντέλο AI του Chrome" IsChecked="False" />
+                                <TextBlock Text="Ο Chrome ενδέχεται να κατεβάσει ξανά το μοντέλο." TextWrapping="Wrap" FontSize="11.5" Foreground="#A6B1C4" Margin="25,2,8,2"/>
+                              </StackPanel>
+                              <TextBlock x:Name="LblChromeAI" Grid.Column="1" Foreground="#FC961F" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </Grid>
+                            <Grid Margin="0,6">
+                              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                              <StackPanel>
+                                <CheckBox x:Name="ChkDev" Content="Εργαλεία ανάπτυξης και διαγνωστικά" IsChecked="False" />
+                                <TextBlock Text="Προσωρινή μνήμη npm και pip, αρχεία σφαλμάτων και ενημερώσεων" TextWrapping="Wrap" FontSize="11.5" Foreground="#A6B1C4" Margin="25,2,8,2"/>
+                              </StackPanel>
+                              <TextBlock x:Name="LblDev" Grid.Column="1" Foreground="#FC961F" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </Grid>
+                            <Grid Margin="0,6">
+                              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                              <StackPanel>
+                                <CheckBox x:Name="ChkSpotify" Content="Προσωρινή μνήμη Spotify" IsChecked="False" />
+                                <TextBlock Text="Μόνο η προσωρινή μνήμη του προγράμματος περιήγησης. Διατηρούνται οι λήψεις." TextWrapping="Wrap" FontSize="11.5" Foreground="#A6B1C4" Margin="25,2,8,2"/>
+                              </StackPanel>
+                              <TextBlock x:Name="LblSpotify" Grid.Column="1" Foreground="#FC961F" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </Grid>
                             <Separator Background="#343945" Margin="0,10" />
 
                             <DockPanel>
@@ -1392,13 +1413,14 @@ $xamlText = @"
                     </Border>
 
                     <WrapPanel Margin="0,0,0,12">
-                        <Button x:Name="BtnRunClean" Content="Καθαρισμός Επιλεγμένων" Style="{StaticResource PrimaryButton}" Width="225" Margin="0,0,10,6" />
-                        <Button x:Name="BtnWinUpdateClean" Content="Windows Update Cleanup (Admin)" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" />
+                        <Button x:Name="BtnRunClean" Content="Καθαρισμός επιλεγμένων" IsEnabled="False" Style="{StaticResource PrimaryButton}" Margin="0,0,10,6" />
+                        <Button x:Name="ShowCleanFiles" Content="Προβολή αρχείων" IsEnabled="False" Style="{StaticResource SecondaryButton}" Margin="0,0,10,6"/>
+                        <Button x:Name="BtnWinUpdateClean" Content="Χώρος αποθήκευσης Windows ↗" Style="{StaticResource SecondaryButton}" Margin="0,0,10,6"/>
+                        <Button x:Name="OpenRecycle" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="Κάδος ανακύκλωσης  "/><TextBlock x:Name="LblRecycle"/></StackPanel>
+                        </Button>
                     </WrapPanel>
-
-                    <Border Background="#17191F" BorderBrush="#343945" BorderThickness="1" CornerRadius="8" Padding="12">
-                        <TextBlock x:Name="TxtCleanLog" Text="Πάτα 'Σάρωση' για ενημέρωση μεγεθών ή 'Καθαρισμός Επιλεγμένων'." FontSize="12" Foreground="#C6CCD4" TextWrapping="Wrap" />
-                    </Border>
+                    <TextBlock Text="Για τις εφαρμογές εμφανίζονται αρχεία παλαιότερα από 24 ώρες. Ο Κάδος ανοίγει χωριστά για έλεγχο." Foreground="#A6B1C4" FontSize="11.5" TextWrapping="Wrap"/>
                 </StackPanel>
             </ScrollViewer>
 
@@ -3314,7 +3336,7 @@ $ctrlNames = @(
     'BtnRefreshOD','BtnFocusMode','BtnRestoreOD','TxtODTotal',
     'CardODDropbox','BtnToggleDropbox','TxtDropboxInfo','CardODRazer','BtnToggleRazer','TxtRazerInfo',
     'CardODLogiOpt','BtnToggleLogiOpt','TxtLogiOptInfo','CardODGHUB','BtnToggleGHUB','TxtGHUBInfo','TxtODStatus',
-    'BtnScanClean','ChkTemp','ChkBrowsers','ChkChromeAI','ChkDev','ChkSpotify','ChkRecycle',
+    'BtnScanClean','ChkTemp','ChkBrowsers','ChkChromeAI','ChkDev','ChkSpotify',
     'LblTemp','LblBrowsers','LblChromeAI','LblDev','LblSpotify','LblRecycle','LblCleanTotal',
     'BtnRunClean','BtnWinUpdateClean','TxtCleanLog',
     'BtnRefreshProcs','TxtProcFilter','ListProcs','TxtProcStatus','BtnKillProc',
@@ -3382,7 +3404,7 @@ function Format-Size([long]$Bytes) {
     if ($Bytes -ge 1GB) { return ("{0:N2} GB" -f ($Bytes / 1GB)) }
     if ($Bytes -ge 1MB) { return ("{0:N1} MB" -f ($Bytes / 1MB)) }
     if ($Bytes -ge 1KB) { return ("{0:N0} KB" -f ($Bytes / 1KB)) }
-    return "0 MB"
+    return "$Bytes B"
 }
 
 function Get-UptimeText {
@@ -3514,38 +3536,70 @@ function Toggle-OnDemandApp([string]$Key, [string]$Friendly) {
     Refresh-OnDemandPage
 }
 
-$script:CleanSizes = @{ Temp=0; Browsers=0; ChromeAI=0; Dev=0; Spotify=0; Recycle=0 }
-
+$script:cleanKeys=@('Temp','Browsers','ChromeAI','Dev','Spotify')
+$script:cleanPoll=[Windows.Threading.DispatcherTimer]::new()
+$script:cleanPoll.Interval=[TimeSpan]::FromMilliseconds(160)
 function Update-CleanTotal {
-    [long]$total = 0
-    if ($ui.ChkTemp.IsChecked)     { $total += $script:CleanSizes.Temp }
-    if ($ui.ChkBrowsers.IsChecked) { $total += $script:CleanSizes.Browsers }
-    if ($ui.ChkChromeAI.IsChecked) { $total += $script:CleanSizes.ChromeAI }
-    if ($ui.ChkDev.IsChecked)      { $total += $script:CleanSizes.Dev }
-    if ($ui.ChkSpotify.IsChecked)  { $total += $script:CleanSizes.Spotify }
-    if ($ui.ChkRecycle.IsChecked)  { $total += $script:CleanSizes.Recycle }
-    $ui.LblCleanTotal.Text = Format-Size $total
+    [long]$total=0
+    $count=0
+    foreach($key in $script:cleanKeys) {
+        if($script:plan -and $ui["Chk$key"].IsChecked){
+            $total+=$script:plan.Size($key)
+            $count+=$script:plan.Count($key)
+        }
+    }
+    $ui.LblCleanTotal.Text="$(Format-Size $total)  ·  $count αρχεία"
+    $ui.BtnRunClean.IsEnabled=($count -gt 0 -and !$script:cleanTask)
+    $window.FindName('ShowCleanFiles').IsEnabled=$ui.BtnRunClean.IsEnabled
 }
-
-function Scan-CleanupTargets {
-    $ui.TxtCleanLog.Text = "Γρήγορη σάρωση caches..."
-    $window.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Render)
-    $script:CleanSizes.Temp     = Get-FolderBytes @($env:TEMP)
-    $script:CleanSizes.Browsers = Get-FolderBytes (Get-BrowserCachePaths)
-    $script:CleanSizes.ChromeAI = Get-FolderBytes @("$env:LOCALAPPDATA\Google\Chrome\User Data\OptGuideOnDeviceModel")
-    $script:CleanSizes.Dev      = Get-FolderBytes (Get-DevCachePaths)
-    $script:CleanSizes.Spotify  = Get-FolderBytes (Get-SpotifyCachePaths)
-    $script:CleanSizes.Recycle  = [NillyNative]::GetRecycleBinBytes()
-
-    $ui.LblTemp.Text     = Format-Size $script:CleanSizes.Temp
-    $ui.LblBrowsers.Text = Format-Size $script:CleanSizes.Browsers
-    $ui.LblChromeAI.Text = Format-Size $script:CleanSizes.ChromeAI
-    $ui.LblDev.Text      = Format-Size $script:CleanSizes.Dev
-    $ui.LblSpotify.Text  = Format-Size $script:CleanSizes.Spotify
-    $ui.LblRecycle.Text  = Format-Size $script:CleanSizes.Recycle
+function Set-CleanBusy([bool]$busy) {
+    $ui.BtnScanClean.IsEnabled=!$busy
+    foreach($key in $script:cleanKeys){$ui["Chk$key"].IsEnabled=!$busy}
+    $window.FindName('ScanProgress').Visibility=if($busy){'Visible'}else{'Collapsed'}
     Update-CleanTotal
-    $ui.TxtCleanLog.Text = "Η σάρωση ολοκληρώθηκε. Πάτα 'Καθαρισμός Επιλεγμένων' για εκτέλεση."
 }
+function Show-DiskUsage {
+    $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($env:SystemRoot))
+    $window.FindName('DiskUsageBar').Value=100*(1-$drive.AvailableFreeSpace/$drive.TotalSize)
+    $window.FindName('UsageLabel').Text="Windows ($($drive.Name.TrimEnd('\')))   ·   $(Format-Size $drive.AvailableFreeSpace) ελεύθερα από $(Format-Size $drive.TotalSize)"
+}
+$script:cleanPoll.Add_Tick({
+    if(!$script:cleanTask.IsCompleted){return}
+    $script:cleanPoll.Stop()
+    try {
+        if($script:cleanTask.IsFaulted){throw $script:cleanTask.Exception}
+        $script:plan=$script:cleanTask.Result
+        foreach($key in $script:cleanKeys){
+            $ui["Lbl$key"].Text="$($script:plan.Count($key)) αρχεία    ·    $(Format-Size ($script:plan.Size($key)))"
+        }
+        $ui.LblRecycle.Text=Format-Size ([NillyNative]::GetRecycleBinBytes())
+        Show-DiskUsage
+        if($script:deleting) {
+            $ui.TxtCleanLog.Text="Διαγράφηκαν $($script:plan.Removed) αρχεία συνολικού μεγέθους $(Format-Size $script:plan.RemovedBytes). Παραλείφθηκαν $($script:plan.Skipped) κλειδωμένα ή τροποποιημένα αρχεία."
+        }else{
+            $ui.TxtCleanLog.Text="Η σάρωση ολοκληρώθηκε. Βρέθηκαν $($script:plan.Files.Count) αρχεία. Επίλεξε κατηγορίες και έλεγξε τη λίστα πριν από τον καθαρισμό."
+        }
+    } catch {
+        $script:plan=$null
+        $ui.TxtCleanLog.Text='Η εργασία δεν ολοκληρώθηκε. Κάνε νέα σάρωση.'
+    } finally {
+        $script:cleanTask=$null
+        Set-CleanBusy $false
+    }
+})
+function Scan-CleanupTargets {
+    if($script:cleanTask){return}
+    Show-DiskUsage
+    $script:plan=$null
+    $script:deleting=$false
+    $ui.TxtCleanLog.Text='Ανάλυση προσωρινών αρχείων και προσωρινής μνήμης εφαρμογών…'
+    foreach($key in $script:cleanKeys){$ui["Lbl$key"].Text='…'}
+    $script:cleanTask=[NillyPC.CleanupPlan]::Scan($env:TEMP,[string[]]@(Get-BrowserCachePaths),"$env:LOCALAPPDATA\Google\Chrome\User Data\OptGuideOnDeviceModel",[string[]]@(Get-DevCachePaths),[string[]]@(Get-SpotifyCachePaths | Where-Object {$_ -match 'Cache$'}))
+    Set-CleanBusy $true
+    $script:cleanPoll.Start()
+}
+
+
 
 function Refresh-HomeStats {
     $mem = [NillyNative]::GetMemory()
@@ -4036,16 +4090,13 @@ $ui.BtnBoost.Add_Click({
     $ui.TxtBoostStatus.Text = "Εκτέλεση Boost..."
     $window.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Render)
     $beforeRam  = [NillyNative]::GetMemory().ullAvailPhys
-    $beforeDisk = ([System.IO.DriveInfo]::new("C")).AvailableFreeSpace
-    Get-ChildItem -Path $env:TEMP -Force -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
     Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
         try { if ($_.Handle -and ($script:ProtectedProcs -notcontains $_.Name)) { [void][NillyNative]::EmptyWorkingSet($_.Handle) } } catch {}
     }
     Start-Sleep -Milliseconds 350
     $freedRamMB  = [math]::Max(0, [math]::Round(([NillyNative]::GetMemory().ullAvailPhys - $beforeRam) / 1MB, 0))
-    $freedDiskMB = [math]::Max(0, [math]::Round((([System.IO.DriveInfo]::new("C")).AvailableFreeSpace - $beforeDisk) / 1MB, 1))
     Refresh-HomeStats
-    $ui.TxtBoostStatus.Text = "Έτοιμο! Ελευθερώθηκαν ~$freedRamMB MB RAM και ~$freedDiskMB MB στον C:."
+    $ui.TxtBoostStatus.Text = "Έτοιμο! Ελευθερώθηκαν ~$freedRamMB MB RAM. Για αρχεία, επίλεξε Καθαρισμός δίσκου."
     $ui.BtnBoost.IsEnabled = $true
 })
 
@@ -4083,33 +4134,40 @@ $ui.BtnRestoreOD.Add_Click({
 })
 
 # Cleanup
-foreach ($chk in @($ui.ChkTemp,$ui.ChkBrowsers,$ui.ChkChromeAI,$ui.ChkDev,$ui.ChkSpotify,$ui.ChkRecycle)) {
-    $chk.Add_Checked({ Update-CleanTotal })
-    $chk.Add_Unchecked({ Update-CleanTotal })
+foreach ($key in $script:cleanKeys) {
+    $ui["Chk$key"].Add_Checked({Update-CleanTotal})
+    $ui["Chk$key"].Add_Unchecked({Update-CleanTotal})
 }
-$ui.BtnScanClean.Add_Click({ Scan-CleanupTargets })
+$ui.BtnScanClean.Add_Click({Scan-CleanupTargets})
+$window.FindName('ShowCleanFiles').Add_Click({
+    if(!$script:plan -or $script:cleanTask){return}
+    $list=[Windows.Controls.ListBox]::new()
+    $list.Background=$window.Background
+    $list.Foreground=$window.Foreground
+    $list.ItemsSource=@($script:plan.Files | Where-Object {$ui["Chk$($_.Category)"].IsChecked})
+    $preview=[Windows.Window]::new()
+    $preview.Owner=$window
+    $preview.WindowStartupLocation='CenterOwner'
+    $preview.Title="Αρχεία προς καθαρισμό  ·  $($ui.LblCleanTotal.Text)"
+    $preview.Width=[Math]::Min(940,$window.ActualWidth)
+    $preview.Height=460
+    $preview.Content=$list
+    [void]$preview.ShowDialog()
+})
 $ui.BtnRunClean.Add_Click({
-    $ui.BtnRunClean.IsEnabled = $false
-    $ui.TxtCleanLog.Text = "Καθαρισμός σε εξέλιξη..."
-    $window.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Render)
-    $beforeFree = ([System.IO.DriveInfo]::new("C")).AvailableFreeSpace
-    $doneList = @()
-    if ($ui.ChkTemp.IsChecked)     { Get-ChildItem -Path $env:TEMP -Force -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }; $doneList += "Temp" }
-    if ($ui.ChkBrowsers.IsChecked) { foreach ($bp in (Get-BrowserCachePaths)) { Remove-Item "$bp\*" -Recurse -Force -ErrorAction SilentlyContinue }; $doneList += "Browser Caches" }
-    if ($ui.ChkChromeAI.IsChecked) { $cai = "$env:LOCALAPPDATA\Google\Chrome\User Data\OptGuideOnDeviceModel"; if (Test-Path $cai) { Remove-Item $cai -Recurse -Force -ErrorAction SilentlyContinue }; $doneList += "Chrome AI Cache" }
-    if ($ui.ChkDev.IsChecked)      { foreach ($dp in (Get-DevCachePaths)) { if (Test-Path $dp) { Remove-Item "$dp\*" -Recurse -Force -ErrorAction SilentlyContinue } }; $doneList += "Dev Caches" }
-    if ($ui.ChkSpotify.IsChecked)  { foreach ($sp in (Get-SpotifyCachePaths)) { if (Test-Path $sp) { Remove-Item "$sp\*" -Recurse -Force -ErrorAction SilentlyContinue } }; $doneList += "Spotify Cache" }
-    if ($ui.ChkRecycle.IsChecked)  { Clear-RecycleBin -Force -ErrorAction SilentlyContinue; $doneList += "Κάδος" }
-    $freedMB = [math]::Max(0, [math]::Round((([System.IO.DriveInfo]::new("C")).AvailableFreeSpace - $beforeFree) / 1MB, 1))
-    Scan-CleanupTargets
-    Refresh-HomeStats
-    $ui.TxtCleanLog.Text = "Έτοιμο! Καθαρίστηκαν: $($doneList -join ', '). Ελευθερώθηκαν ~$freedMB MB στον C:."
-    $ui.BtnRunClean.IsEnabled = $true
+    if(!$script:plan -or $script:cleanTask){return}
+    $selected=[string[]]@($script:cleanKeys|Where-Object {$ui["Chk$_"].IsChecked})
+    if(!$selected.Count){return}
+    $summary=($selected|ForEach-Object {$ui["Chk$_"].Content}) -join ', '
+    if([Windows.MessageBox]::Show($window,"Να διαγραφούν οριστικά τα επιλεγμένα αρχεία;  $($ui.LblCleanTotal.Text)  •  $summary","Καθαρισμός δίσκου","YesNo","Warning","No") -ne 'Yes'){return}
+    $script:deleting=$true
+    $ui.TxtCleanLog.Text="Καθαρισμός σε εξέλιξη…"
+    $script:cleanTask=$script:plan.Clean($selected)
+    Set-CleanBusy $true
+    $script:cleanPoll.Start()
 })
-$ui.BtnWinUpdateClean.Add_Click({
-    $cmd = 'Write-Host "Nilly PC Manager & Tools v4.0 - created by Nilly graphics | https://nillygraphics.com/" -ForegroundColor Cyan; DISM.exe /Online /Cleanup-Image /StartComponentCleanup; Stop-Service wuauserv -Force; Remove-Item C:\Windows\SoftwareDistribution\Download\* -Recurse -Force -ErrorAction SilentlyContinue; Start-Service wuauserv; Write-Host "DONE!" -ForegroundColor Green'
-    Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoExit','-Command',$cmd
-})
+$window.FindName('OpenRecycle').Add_Click({Start-Process explorer.exe -ArgumentList 'shell:RecycleBinFolder'})
+$ui.BtnWinUpdateClean.Add_Click({Start-Process 'ms-settings:storagesense'})
 
 # Processes
 $ui.BtnRefreshProcs.Add_Click({ Refresh-Processes })

@@ -152,3 +152,94 @@ namespace NillyPC
         }
     }
 }
+
+namespace NillyPC
+{
+    // One immutable list per scan. Never recursively delete a folder or newly created files.
+    public sealed class CleanupPlan {
+        public sealed class Entry {
+            public string Category {get;internal set;}
+            public string Path {get;internal set;}
+            public long Bytes {get;internal set;}
+            public DateTime Modified {get;internal set;}
+            public override string ToString(){return Path+"    ("+Math.Ceiling(Bytes/1024d).ToString("N0")+" KB)";}
+        }
+        public readonly System.Collections.Generic.List<Entry> Files=new System.Collections.Generic.List<Entry>();
+        public long RemovedBytes;
+        public int Removed,Skipped;
+        public long Size(string category) {
+            long sum=0;
+            foreach(var e in Files)if(e.Category==category)sum+=e.Bytes;
+            return sum;
+        }
+        public int Count(string category) {
+            int sum=0;
+            foreach(var e in Files)if(e.Category==category)sum++;
+            return sum;
+        }
+        static bool Regular(DirectoryInfo dir) {
+            for(;dir!=null;dir=dir.Parent)
+                if(!dir.Exists || (dir.Attributes & FileAttributes.ReparsePoint)!=0)return false;
+            return true;
+        }
+        static bool Eligible(FileInfo f) {
+            return f.Exists && f.Length>0 && (f.Attributes & (FileAttributes.System|FileAttributes.ReparsePoint|FileAttributes.ReadOnly))==0;
+        }
+        private void ScanRoot(string kind,string path) {
+            if(string.IsNullOrEmpty(path) || !Directory.Exists(path))return;
+            var root=new DirectoryInfo(path);
+            if(root.Parent==null || !Regular(root))return;
+            var queue=new System.Collections.Generic.Stack<DirectoryInfo>();
+            queue.Push(root);
+            DateTime cutoff=DateTime.UtcNow.AddDays(kind=="Temp"?-7:-1);
+            while(queue.Count>0){
+                var folder=queue.Pop();
+                try {
+                    if(!Regular(folder))continue;
+                    foreach(var f in folder.GetFiles()){
+                        try {
+                            if(!Eligible(f) || f.LastWriteTimeUtc>=cutoff)continue;
+                            if(kind=="Temp" && !System.Text.RegularExpressions.Regex.IsMatch(f.Extension,@"^\.(tmp|temp|log|dmp)$",System.Text.RegularExpressions.RegexOptions.IgnoreCase))continue;
+                            Files.Add(new Entry{Category=kind,Path=f.FullName,Bytes=f.Length,Modified=f.LastWriteTimeUtc});
+                        }catch(IOException){}catch(UnauthorizedAccessException){}
+                    }
+                    foreach(var child in folder.GetDirectories()){
+                        if((child.Attributes & (FileAttributes.ReparsePoint|FileAttributes.System))!=0)continue;
+                        if(kind=="Temp" && child.Name.StartsWith("Nilly",StringComparison.OrdinalIgnoreCase))continue;
+                        queue.Push(child);
+                    }
+                } catch(IOException){}catch(UnauthorizedAccessException){}
+            }
+        }
+        public static System.Threading.Tasks.Task<CleanupPlan> Scan(string temp,string[] browsers,string ai,string[] dev,string[] music) {
+            return System.Threading.Tasks.Task.Factory.StartNew(delegate{
+                var plan=new CleanupPlan();
+                plan.ScanRoot("Temp",temp);
+                foreach(var path in browsers)plan.ScanRoot("Browsers",path);
+                plan.ScanRoot("ChromeAI",ai);
+                foreach(var path in dev)plan.ScanRoot("Dev",path);
+                foreach(var path in music)plan.ScanRoot("Spotify",path);
+                return plan;
+            });
+        }
+        public System.Threading.Tasks.Task<CleanupPlan> Clean(string[] selected) {
+            return System.Threading.Tasks.Task.Factory.StartNew(delegate{
+                var result=new CleanupPlan();
+                foreach(var entry in Files){
+                    if(Array.IndexOf(selected,entry.Category)<0){result.Files.Add(entry);continue;}
+                    var f=new FileInfo(entry.Path);
+                    try {
+                        if(Regular(f.Directory) && Eligible(f) && f.LastWriteTimeUtc==entry.Modified && f.Length==entry.Bytes){
+                            f.Delete();
+                            result.Removed++;
+                            result.RemovedBytes+=entry.Bytes;
+                            continue;
+                        }
+                    }catch(IOException){}catch(UnauthorizedAccessException){}
+                    result.Skipped++;
+                }
+                return result;
+            });
+        }
+    }
+}
