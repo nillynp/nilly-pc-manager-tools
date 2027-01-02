@@ -23,7 +23,7 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$AppVersion = "4.8.6"
+$AppVersion = "4.8.7"
 $AppAuthor  = "created by Nilly graphics"
 $AppWebsite = "https://nillygraphics.com/"
 $AppRepoApi = "https://api.github.com/repos/nillynp/nilly-pc-manager-tools/releases/latest"
@@ -772,9 +772,6 @@ $xamlText = @"
             <Border CornerRadius="6" Background="#191B21" VerticalAlignment="Center" Padding="8,4"><TextBlock Text="v$AppVersion" FontSize="11" Foreground="#A6B1C4"/></Border>
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-            <Button x:Name="SwitchTheme" Style="{StaticResource SecondaryButton}" Height="37" Width="40" Padding="0" Margin="0,0,14,0" ToolTip="Αλλαγή θέματος" AutomationProperties.Name="Αλλαγή θέματος">
-              <TextBlock x:Name="ThemeIcon" FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE706;"/>
-            </Button>
             <Button x:Name="SuiteAccount" Background="Transparent" BorderThickness="0" Height="39" Padding="4,0" Cursor="Hand" ToolTip="Λογαριασμός Nilly Graphics" AutomationProperties.Name="Λογαριασμός Nilly Graphics">
               <Button.Template><ControlTemplate TargetType="Button"><Border x:Name="Tile" CornerRadius="10" Background="Transparent" Padding="5,0"><ContentPresenter VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#30FC961F"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template><StackPanel Orientation="Horizontal">
                 <Viewbox Width="32" Height="32"><Grid Width="26" Height="26">
@@ -3185,7 +3182,6 @@ function Set-PCTheme {
         $hex=if($script:light){$tones[$k]}else{$k}
         $window.Resources["PCBrush$k"]=[Windows.Media.BrushConverter]::new().ConvertFromString("#$hex")
     }
-    $window.FindName('ThemeIcon').Text=if($script:light){[char]0xE708}else{[char]0xE706}
     $h=[System.Windows.Interop.WindowInteropHelper]::new($window).Handle
     [NillyNative]::SetTitleBar($h,(!$script:light))
 }
@@ -3257,7 +3253,6 @@ function Switch-PCTheme {
     $script:light=!$script:light
     Set-PCTheme
 }
-$window.FindName("SwitchTheme").Add_Click({Switch-PCTheme})
 $expiry=[Windows.Threading.DispatcherTimer]::new()
 $expiry.Interval=[TimeSpan]::FromSeconds(5)
 $expiry.Add_Tick({
