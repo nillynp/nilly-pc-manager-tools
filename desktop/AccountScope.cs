@@ -19,9 +19,7 @@ namespace NillyShellAI
         private static readonly long Slot=System.Diagnostics.Process.GetCurrentProcess().Id;
         internal static bool Change(FileStream lease, Func<bool> show)
         {
-            string path=Path.Combine(Path.GetDirectoryName(lease.Name),"account-dialog.lock");
-            using(var guard=new FileStream(path,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
-                return show();
+            return show();
         }
 
         internal static FileStream Open(string local,bool allowGuestFallback=false)

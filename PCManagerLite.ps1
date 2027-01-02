@@ -23,7 +23,7 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$AppVersion = "4.8.3"
+$AppVersion = "4.8.4"
 $AppAuthor  = "created by Nilly graphics"
 $AppWebsite = "https://nillygraphics.com/"
 $AppRepoApi = "https://api.github.com/repos/nillynp/nilly-pc-manager-tools/releases/latest"
@@ -132,9 +132,9 @@ public static class NillyNative {
         } catch { return false; }
     }
 
-    public static void EnableDarkTitleBar(IntPtr hwnd) {
+    public static void SetTitleBar(IntPtr hwnd,bool dark) {
         if (hwnd == IntPtr.Zero) return;
-        int useDark = 1;
+        int useDark = dark ? 1 : 0;
         if (DwmSetWindowAttribute(hwnd, 20, ref useDark, sizeof(int)) != 0) {
             DwmSetWindowAttribute(hwnd, 19, ref useDark, sizeof(int));
         }
@@ -786,7 +786,7 @@ $xamlText = @"
               </StackPanel>
             </Button>
           </StackPanel>
-          <Popup x:Name="SuitePopup" Placement="Bottom" PlacementTarget="{Binding ElementName=SuiteAccount}" StaysOpen="False" AllowsTransparency="True" VerticalOffset="8">
+          <Popup x:Name="SuitePopup" Placement="Bottom" PlacementTarget="{Binding ElementName=SuiteAccount}" StaysOpen="True" AllowsTransparency="True" VerticalOffset="8">
             <Border Width="280" CornerRadius="18" Padding="9,9,9,13" Background="#252831" BorderBrush="#4B5567" BorderThickness="1">
               <StackPanel KeyboardNavigation.TabNavigation="Cycle">
                 <StackPanel.Resources>
@@ -812,7 +812,7 @@ $xamlText = @"
                   </Style>
                 </StackPanel.Resources>
                 <Grid Margin="12,0" Height="36">
-                  <TextBlock x:Name="AccountHeading" Text="Λογαριασμός" FontSize="16" FontWeight="Bold" Foreground="#F2F4F7" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="AccountHeading" Width="140" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" Text="Λογαριασμός" FontSize="16" FontWeight="Bold" Foreground="#F2F4F7" VerticalAlignment="Center"/>
                   <TextBlock x:Name="AccountState" Text="Επισκέπτης" HorizontalAlignment="Right" FontSize="12" VerticalAlignment="Center" Foreground="#A6B1C4"/>
                 </Grid>
                 <Border Height="1" Background="#383E4A" Margin="8,6,8,4"/>
@@ -3146,14 +3146,26 @@ $xamlText = @"
     </DockPanel>
 </Window>
 "@
-if ($script:light) {
-    $xamlText=$xamlText.Replace('Foreground="#FC961F"','Foreground="#A04A00"').Replace('Value="#FC961F" />','Value="#FC961F" />')
-    $tones=@{ 'E5E7EB'='212A37';'36393D'='CED5DE';'24211D'='FFF0DC';'2A2D30'='FFF5E7';'2C251D'='FFF0DC';'3A3022'='FBECD8';'1E2022'='FAFBFD';'FFFFFF'='1A2028';'141519'='F1F4F8';'181A20'='F9FAFC';'1E2027'='FFFFFF';'252831'='F2F4F8';'191B21'='FFFFFF';'17191F'='F8FAFC';'F2F4F7'='141820';'A6B1C4'='48526A';'95A0B4'='545E74';'BCC5D4'='445168';'343945'='D8DFE8';'383E4A'='D8DFE8';'323538'='E4EAF4';'202225'='D9E5FA';'9AA0A8'='465471';'C6CCD4'='253145';'4ADE80'='007F53';'F87171'='BD233D' }
-    $xamlText = [regex]::Replace($xamlText,'#([A-Fa-f0-9]{6})\b',{param($m)
-        $key=$m.Groups[1].Value
-        if($tones.ContainsKey($key)) {return '#'+$tones[$key]}
-        return $m.Value
-    })
+$tones=@{ 'E5E7EB'='212A37';'36393D'='CED5DE';'24211D'='FFF0DC';'2A2D30'='FFF5E7';'2C251D'='FFF0DC';'3A3022'='FBECD8';'1E2022'='FAFBFD';'FFFFFF'='1A2028';'141519'='F1F4F8';'181A20'='F9FAFC';'1E2027'='FFFFFF';'252831'='F2F4F8';'191B21'='FFFFFF';'17191F'='F8FAFC';'F2F4F7'='141820';'A6B1C4'='48526A';'95A0B4'='545E74';'BCC5D4'='445168';'343945'='D8DFE8';'383E4A'='D8DFE8';'323538'='E4EAF4';'202225'='D9E5FA';'9AA0A8'='465471';'C6CCD4'='253145';'4ADE80'='007F53';'F87171'='BD233D' }
+# Theme brushes update in place. Keep all existing WPF controls, focus and unsaved content.
+$tones['4B5567']='C3CADA'
+$tones['54595F']='B8C2D0'
+$tones['FC961F']='A04A00'
+$xamlText=[regex]::Replace($xamlText,'(Background|Foreground|Stroke|Fill|BorderBrush|CaretBrush|Value)="#([A-Fa-f0-9]{6})"',{
+    param($m)
+    $k=$m.Groups[2].Value
+    $attr=$m.Groups[1].Value
+    if(!$tones.ContainsKey($k) -or ($k -eq 'FC961F' -and $attr -ne 'Foreground')){return $m.Value}
+    return $attr+'="{DynamicResource PCBrush'+$k+'}"'
+})
+function Set-PCTheme {
+    foreach ($k in $tones.Keys) {
+        $hex=if($script:light){$tones[$k]}else{$k}
+        $window.Resources["PCBrush$k"]=[Windows.Media.BrushConverter]::new().ConvertFromString("#$hex")
+    }
+    $window.FindName('ThemeIcon').Text=if($script:light){[char]0xE708}else{[char]0xE706}
+    $h=[System.Windows.Interop.WindowInteropHelper]::new($window).Handle
+    [NillyNative]::SetTitleBar($h,(!$script:light))
 }
 [xml]$xaml=$xamlText
 $reader = New-Object System.Xml.XmlNodeReader $xaml
@@ -3161,10 +3173,10 @@ $window = [Windows.Markup.XamlReader]::Load($reader)
 $window.Title = $script:WindowTitle
 $accountButton = $window.FindName('SuiteAccount')
 if ($script:session.Member) {$window.FindName('SuiteStatus').Text = "Συνδεδεμένος"}
-if ($script:light) { $window.FindName('ThemeIcon').Text = [char]0xE708 }
+Set-PCTheme
 function Confirm-ProfileReload {
     if (!$script:LoadedTools["QuickNotes"] -and !$script:LoadedTools["QrBarcode"]) { return $true }
-    return [Windows.MessageBox]::Show($window,"Η αλλαγή προφίλ ή θέματος ανοίγει ξανά την εφαρμογή. Θα χαθούν οι μη αποθηκευμένες αλλαγές και τα προσωρινά δεδομένα επισκέπτη. Συνέχεια;","Nilly PC Manager","YesNo","Warning","No") -eq 'Yes'
+    return [Windows.MessageBox]::Show($window,"Η αλλαγή προφίλ ανοίγει ξανά την εφαρμογή. Θα χαθούν οι μη αποθηκευμένες αλλαγές και τα προσωρινά δεδομένα επισκέπτη. Συνέχεια;","Nilly PC Manager","YesNo","Warning","No") -eq 'Yes'
 }
 $accountMenu=$window.FindName('SuitePopup')
 $googleImage=[Windows.Media.Imaging.BitmapImage]::new()
@@ -3182,12 +3194,16 @@ $accountButton.Add_Click({
     foreach ($key in 'Profile','Logout') {
         $window.FindName("Account$key").Visibility=if($member){'Visible'}else{'Collapsed'}
     }
-    $window.FindName('AccountHeading').Text=if($member){'Nilly Graphics'}else{'Λογαριασμός'}
+    $window.FindName('AccountHeading').Text=if($member){[NillyHub.SuiteMenu]::DisplayName()}else{'Λογαριασμός'}
     $window.FindName('AccountState').Text=if($member){'Συνδεδεμένος'}else{'Επισκέπτης'}
     $window.FindName('AccountSettingsLabel').Text=if($member){'Ρυθμίσεις προφίλ'}else{'Ρυθμίσεις'}
     $accountMenu.HorizontalOffset=$accountButton.ActualWidth-280
     $accountMenu.IsOpen=$true
 })
+$window.Add_PreviewMouseDown({
+    if ($accountMenu.IsOpen -and !$accountButton.IsMouseOver -and !$accountMenu.Child.IsMouseOver){$accountMenu.IsOpen=$false}
+})
+$window.Add_LocationChanged({$accountMenu.IsOpen=$false})
 $window.Add_Deactivated({$accountMenu.IsOpen=$false})
 $window.Add_PreviewKeyDown({param($source,$keyEvent)
     if($keyEvent.Key -eq 'Escape' -and $accountMenu.IsOpen){$accountMenu.IsOpen=$false;$keyEvent.Handled=$true}
@@ -3199,7 +3215,10 @@ foreach ($name in 'Google','Email','Register','Profile','Settings','Logout') {
     $accountMenu.IsOpen=$false
     $hwnd=[System.Windows.Interop.WindowInteropHelper]::new($window).Handle
     if ($intent -eq 'settings') {
-        $window.FindName("SwitchTheme").RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        $expiry.Stop()
+        try {
+            if([NillyHub.SuiteMenu]::Settings($hwnd,(!$script:light))){Switch-PCTheme}
+        } finally {$expiry.Start()}
         return
     }
     if (!(Confirm-ProfileReload)){return}
@@ -3208,13 +3227,12 @@ foreach ($name in 'Google','Email','Register','Profile','Settings','Logout') {
     if ($script:session.ReloadProfile) {$script:relaunch=$true;$script:light=$false;$window.Close()}
 })
 }
-$window.FindName("SwitchTheme").Add_Click({
-    if (!(Confirm-ProfileReload)){return}
-    if ($script:session.Member) { $script:session.ChangeTheme() }
+function Switch-PCTheme {
+    $script:session.ChangeTheme()
     $script:light=!$script:light
-    $script:relaunch=$true
-    $window.Close()
-})
+    Set-PCTheme
+}
+$window.FindName("SwitchTheme").Add_Click({Switch-PCTheme})
 $expiry=[Windows.Threading.DispatcherTimer]::new()
 $expiry.Interval=[TimeSpan]::FromSeconds(5)
 $expiry.Add_Tick({
@@ -3248,7 +3266,7 @@ if (Test-Path $icoPath) {
 # Native Windows 11 Dark Titlebar + Explicit Win32 Taskbar Icon (replaces blue PowerShell taskbar icon!)
 $window.Add_SourceInitialized({
     $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
-    if(!$script:light){[NillyNative]::EnableDarkTitleBar($hwnd)}
+    [NillyNative]::SetTitleBar($hwnd,(!$script:light))
     if ($script:IcoBytes) { [void][NillyNative]::ApplyTaskbarIconFromIcoBytes($hwnd, $script:IcoBytes) }
 })
 
