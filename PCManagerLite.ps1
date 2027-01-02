@@ -23,7 +23,7 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$AppVersion = "4.8.5"
+$AppVersion = "4.8.6"
 $AppAuthor  = "created by Nilly graphics"
 $AppWebsite = "https://nillygraphics.com/"
 $AppRepoApi = "https://api.github.com/repos/nillynp/nilly-pc-manager-tools/releases/latest"
@@ -3219,6 +3219,9 @@ $accountButton.Add_Click({
     $window.FindName('AccountHeading').Text=if($member){[NillyHub.SuiteMenu]::DisplayName()}else{'Λογαριασμός'}
     $window.FindName('AccountState').Text=if($member){'Συνδεδεμένος'}else{'Επισκέπτης'}
     $window.FindName('AccountSettingsLabel').Text=if($member){'Ρυθμίσεις προφίλ'}else{'Ρυθμίσεις'}
+    $logoutBrush=if($script:light){'#B62235'}else{'#FF8390'}
+    $window.FindName('AccountLogout').Foreground=$logoutBrush
+    $window.FindName('AccountLogoutLabel').Foreground=$logoutBrush
     $accountMenu.HorizontalOffset=$accountButton.ActualWidth-280
     $accountMenu.IsOpen=$true
 })
